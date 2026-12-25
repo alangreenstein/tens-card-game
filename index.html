@@ -454,7 +454,17 @@
 
     // ---------------- Firebase Init ----------------
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'tens-card-game';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const firebaseConfig = {
+  apiKey: "AIzaSyAwK7g9-UbdeW0howf6nQ1OT__bgt_1Vy8",
+  authDomain: "tens-card-game-6802d.firebaseapp.com",
+  projectId: "tens-card-game-6802d",
+  storageBucket: "tens-card-game-6802d.firebasestorage.app",
+  messagingSenderId: "1003734255388",
+  appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
     let db = null;
     let auth = null;
     let currentUser = null;
