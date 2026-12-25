@@ -327,7 +327,10 @@
             <span class="text-[9px] text-emerald-300/80 leading-tight mt-0.5">4 voids<br/>the pile</span>
           </div>
         </div>
-        <div id="turn-banner" class="mt-1.5 px-3.5 py-0.5 rounded-full bg-emerald-950/75 border border-emerald-600/50 text-xs font-semibold text-emerald-100">Waiting for move...</div>
+        <div class="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+          <div id="turn-banner" class="px-3.5 py-0.5 rounded-full bg-emerald-950/75 border border-emerald-600/50 text-xs font-semibold text-emerald-100">Waiting for move...</div>
+          <div id="same-card-status-box" class="px-3 py-0.5 rounded-full bg-emerald-900/90 border border-amber-400/45 text-xs font-bold text-amber-300 shadow">Same Card Played: — (0)</div>
+        </div>
       </div>
 
       <div class="shrink-0 w-full bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-2.5 sm:p-3 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
@@ -525,7 +528,20 @@
         return { ...p, hand: sortHand(dealt.slice(8, 19)), stacks, lastRoundPoints: 0 };
       });
       const startIndex = Math.floor(Math.random() * players.length);
-      return { status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex, pile: [], lastAction: `${players[startIndex].name} starts Round ${roundNum}!`, roundSummary: null, gameWinner: null };
+      return {
+        status: 'playing',
+        round: roundNum,
+        maxPlayers,
+        decks: numDecks,
+        players,
+        turnIndex: startIndex,
+        pile: [],
+        lastPlayedRank: null,
+        sameCardCount: 0,
+        lastAction: `${players[startIndex].name} starts Round ${roundNum}!`,
+        roundSummary: null,
+        gameWinner: null
+      };
     }
 
     async function commitGameState(state) {
@@ -550,6 +566,15 @@
       if (!playedCards.length) return;
       const playedRank = playedCards[0].rank;
       if (playedRank === '10' && playedCards.length > 1) { showToast('Only one 10 can be played at a time.', 'rose'); return; }
+
+      // Track consecutive plays of the same card rank; reset whenever the value changes
+      if (state.lastPlayedRank === playedRank) {
+        state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
+      } else {
+        state.lastPlayedRank = playedRank;
+        state.sameCardCount = playedCards.length;
+      }
+
       const prevTopRank = state.pile.length ? state.pile[state.pile.length - 1].rank : null;
       let goAgain = false, voided = false, pickedUp = false;
       if (playedRank === '10') { state.pile = []; voided = true; goAgain = true; state.lastAction = `${player.name} played a 10 — VOIDED!`; playSound('void'); }
@@ -664,6 +689,13 @@
       document.getElementById('table-streak-count').textContent = `${getConsecutiveTopCount(gameState.pile)}/4`;
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
       document.getElementById('turn-banner').textContent = gameState.lastAction || '';
+
+      const sameBox = document.getElementById('same-card-status-box');
+      if (gameState.lastPlayedRank && gameState.sameCardCount) {
+        sameBox.textContent = `Same Card Played: ${gameState.lastPlayedRank} × ${gameState.sameCardCount}`;
+      } else {
+        sameBox.textContent = 'Same Card Played: — (0)';
+      }
 
       const pileZone = document.getElementById('center-pile-cards');
       pileZone.replaceChildren();
@@ -813,7 +845,7 @@
         const name = document.getElementById('player-name-input').value.trim() || 'Host';
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
         const code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0 };
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, lastPlayedRank: null, sameCardCount: 0 };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
         mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
