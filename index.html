@@ -30,7 +30,6 @@
     }
     .font-display { font-family: 'Playfair Display', serif; }
 
-    /* Playing Card Styling */
     .playing-card {
       position: relative;
       width: 66px;
@@ -66,3 +65,67 @@
     }
     .playing-card.disabled-card {
       cursor: not-allowed;
+      opacity: 0.78;
+    }
+    .playing-card.disabled-card:hover {
+      transform: none;
+    }
+    .playing-card.card-back {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #1e40af 100%);
+      border: 2px solid #e2e8f0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .playing-card.card-back::after {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 6px;
+      border: 1.5px dashed rgba(255,255,255,0.45);
+      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 4px, transparent 4px, transparent 8px);
+    }
+    .playing-card.ten-card {
+      border-color: #f59e0b;
+      background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+    }
+    .card-suit-red { color: #dc2626; }
+    .card-suit-black { color: #0f172a; }
+
+    @keyframes voidBurst {
+      0% { transform: scale(1) rotate(0deg); opacity: 1; }
+      50% { transform: scale(1.22) rotate(6deg); opacity: 0.85; filter: brightness(1.5); }
+      100% { transform: scale(0.1) rotate(22deg); opacity: 0; }
+    }
+    .animate-void { animation: voidBurst 0.55s ease-in forwards; }
+
+    @keyframes cardPop {
+      0% { transform: scale(0.7) translateY(20px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-card-pop { animation: cardPop 0.25s ease-out forwards; }
+
+    @keyframes toastSlide {
+      0% { transform: translate(-50%, -18px); opacity: 0; }
+      15% { transform: translate(-50%, 0); opacity: 1; }
+      85% { transform: translate(-50%, 0); opacity: 1; }
+      100% { transform: translate(-50%, -12px); opacity: 0; }
+    }
+    .animate-toast { animation: toastSlide 3.4s ease-in-out forwards; }
+
+    .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 999px; }
+  </style>
+</head>
+<body class="felt-surface flex flex-col">
+
+  <!-- Toast Feedback Container -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[92vw]"></div>
+
+  <!-- Top Navigation Bar -->
+  <header id="game-topbar" class="hidden w-full bg-emerald-950/85 backdrop-blur-md border-b border-emerald-700/50 px-3 py-2.5 sm:px-5 flex-wrap items-center justify-between gap-2 z-30 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500 text-emerald-950 font-black text-sm shadow">10</span>
+        <div>
+          <div class="text-xs text-emerald-300 font-medium leading-tight">Room Code</div>
+          <button id="copy-room-btn" class="text-sm font-bold tracking-wider text-white hover:text-amber-300 transition flex items-center gap-1" title="Click to copy
