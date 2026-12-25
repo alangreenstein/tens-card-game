@@ -756,6 +756,28 @@
         return;
       }
 
+      // Hand card clicked while a stack anchor is locked
+      if (lockedSelection) {
+        if (card.rank === '10') {
+          showToast('Cannot mix a 10 with a locked stack card.', 'rose');
+          return;
+        }
+        const anchorEntry = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
+        const anchorRank = anchorEntry?.card.rank;
+        if (anchorRank && card.rank !== anchorRank) {
+          showToast(`Only ${anchorRank}s can be added or removed with this stack card.`, 'rose');
+          return;
+        }
+        if (idx !== -1) {
+          selectedCards.splice(idx, 1);
+        } else {
+          selectedCards.push({ source, card, stackIndex: null });
+        }
+        playSound('card');
+        renderAll();
+        return;
+      }
+
       if (idx !== -1) {
         selectedCards.splice(idx, 1);
         if (selectedCards.length === 0) lockedSelection = null;
