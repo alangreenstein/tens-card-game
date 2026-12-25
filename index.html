@@ -198,4 +198,93 @@
       </div>
 
       <!-- Player Name Input -->
-      <div class="w-full max-w-md bg-emerald-950
+      <div class="w-full max-w-md bg-emerald-950/75 border border-emerald-700/60 rounded-2xl p-4 shadow-xl backdrop-blur-md">
+        <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1.5">Your Display Name</label>
+        <input id="player-name-input" type="text" maxlength="16" placeholder="Enter your name..."
+          class="w-full px-4 py-2.5 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-white placeholder-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold" />
+      </div>
+
+      <!-- Lobby Action Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+        <!-- Play vs AI Bots -->
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-amber-400/60 transition">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-xl mb-3">🤖</div>
+            <h2 class="text-lg font-bold text-white">Play vs AI Bots</h2>
+            <p class="text-xs text-emerald-200/80 mt-1">Jump right into a local match against smart AI opponents.</p>
+            <div class="mt-4">
+              <label class="block text-xs font-semibold text-emerald-300 mb-1">Number of Bots</label>
+              <select id="bot-count-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <option value="1">1 Bot (2 Players • 1 Deck)</option>
+                <option value="2" selected>2 Bots (3 Players • 2 Decks)</option>
+                <option value="3">3 Bots (4 Players • 2 Decks)</option>
+                <option value="4">4 Bots (5 Players • 2 Decks)</option>
+              </select>
+            </div>
+            <div class="mt-3">
+              <label class="block text-xs font-semibold text-emerald-300 mb-1">Bot Play Speed</label>
+              <select id="lobby-bot-speed-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <option value="800">Fast (0.8s)</option>
+                <option value="1200" selected>Normal (1.2s)</option>
+                <option value="3000">Slow (3.0s)</option>
+                <option value="4500">Very Slow (4.5s)</option>
+              </select>
+            </div>
+          </div>
+          <button id="start-solo-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-emerald-950 font-bold text-sm shadow-lg transition transform active:scale-95">
+            Start Solo Game
+          </button>
+        </div>
+
+        <!-- Create Online Room -->
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-emerald-400/60 transition">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center text-xl mb-3">🌐</div>
+            <h2 class="text-lg font-bold text-white">Create Online Room</h2>
+            <p class="text-xs text-emerald-200/80 mt-1">Host a real-time multiplayer room and share the code with friends.</p>
+            <div class="mt-4">
+              <label class="block text-xs font-semibold text-emerald-300 mb-1">Max Players</label>
+              <select id="max-players-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                <option value="2">2 Players (1 Deck)</option>
+                <option value="3">3 Players (2 Decks)</option>
+                <option value="4" selected>4 Players (2 Decks)</option>
+                <option value="5">5 Players (2 Decks)</option>
+                <option value="6">6 Players (3 Decks)</option>
+                <option value="7">7 Players (3 Decks)</option>
+                <option value="8">8 Players (3 Decks)</option>
+                <option value="9">9 Players (4 Decks)</option>
+                <option value="10">10 Players (4 Decks)</option>
+              </select>
+            </div>
+          </div>
+          <button id="create-room-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition transform active:scale-95">
+            Create Room
+          </button>
+        </div>
+
+        <!-- Join Online Room -->
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-sky-400/60 transition">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center text-xl mb-3">🎟️</div>
+            <h2 class="text-lg font-bold text-white">Join Room</h2>
+            <p class="text-xs text-emerald-200/80 mt-1">Have a room code from a friend? Enter it below to join the table.</p>
+            <div class="mt-4">
+              <label class="block text-xs font-semibold text-emerald-300 mb-1">Room Code</label>
+              <input id="join-code-input" type="text" maxlength="6" placeholder="e.g. A7K9P"
+                class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white uppercase tracking-widest text-sm font-bold placeholder-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+            </div>
+          </div>
+          <button id="join-room-btn" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-lg transition transform active:scale-95">
+            Join Room
+          </button>
+        </div>
+      </div>
+
+      <button id="lobby-rules-btn" class="text-sm text-emerald-200 hover:text-amber-300 underline underline-offset-4 transition">
+        View Complete Rules & Scoring
+      </button>
+    </section>
+
+    <!-- ==================== WAITING ROOM (ONLINE) ==================== -->
+    <section id="waiting-screen" class="hidden w-full max-w-2xl px-4 py-8 flex flex-col items-center gap-6">
+      <div class="w-full bg-emerald-950/85 border border-emerald-700/60 rounded-
