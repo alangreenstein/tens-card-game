@@ -14,11 +14,13 @@
       --felt-mid: #047857;
       --felt-bright: #059669;
     }
+    * { box-sizing: border-box; }
     body {
       font-family: 'Inter', sans-serif;
       background: radial-gradient(circle at 50% 40%, #0d6e52 0%, #064e3b 55%, #022c22 100%);
       color: #f8fafc;
       min-height: 100vh;
+      margin: 0;
       overflow-x: hidden;
       user-select: none;
     }
@@ -29,6 +31,32 @@
         repeating-radial-gradient(circle at 0 0, rgba(255,255,255,0.015) 0, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 6px);
     }
     .font-display { font-family: 'Playfair Display', serif; }
+    .hidden { display: none !important; }
+
+    /* Fallback layout if Tailwind CDN fails or is delayed */
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 100vh;
+    }
+    #lobby-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 960px;
+      padding: 32px 16px;
+    }
+    #lobby-screen .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      width: 100%;
+    }
 
     .playing-card {
       position: relative;
@@ -86,13 +114,6 @@
     }
     #center-pile-cards .playing-card:hover { transform: none !important; }
 
-    @keyframes voidBurst {
-      0% { transform: scale(1) rotate(0deg); opacity: 1; }
-      50% { transform: scale(1.22) rotate(6deg); opacity: 0.85; filter: brightness(1.5); }
-      100% { transform: scale(0.1) rotate(22deg); opacity: 0; }
-    }
-    .animate-void { animation: voidBurst 0.55s ease-in forwards; }
-
     @keyframes toastSlide {
       0% { transform: translate(-50%, -18px); opacity: 0; }
       15% { transform: translate(-50%, 0); opacity: 1; }
@@ -141,24 +162,4 @@
       <div id="topbar-bot-speed-wrap" class="hidden items-center gap-1.5 bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-2.5 py-1">
         <span class="text-xs text-emerald-300 font-medium hidden sm:inline">Bot Speed:</span>
         <select id="topbar-bot-speed-select" class="bg-transparent text-xs sm:text-sm font-bold text-amber-300 focus:outline-none cursor-pointer">
-          <option class="bg-emerald-950 text-white" value="800">Fast (0.8s)</option>
-          <option class="bg-emerald-950 text-white" value="1200" selected>Normal (1.2s)</option>
-          <option class="bg-emerald-950 text-white" value="3000">Slow (3.0s)</option>
-          <option class="bg-emerald-950 text-white" value="4500">Very Slow (4.5s)</option>
-        </select>
-      </div>
-      <button id="sound-toggle-btn" type="button" class="p-2 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-100 transition"><span id="sound-icon">🔊</span></button>
-      <button id="scoreboard-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-600/60 text-xs sm:text-sm font-semibold text-white transition">Scores</button>
-      <button id="rules-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-xs sm:text-sm font-semibold text-emerald-100 transition">Rules</button>
-      <button id="leave-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-700/60 text-xs sm:text-sm font-semibold text-rose-100 transition">Leave</button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center w-full relative">
-    <section id="lobby-screen" class="w-full max-w-4xl px-4 py-8 flex flex-col items-center gap-6">
-      <div class="text-center space-y-2">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-900/80 border border-emerald-600/50 text-amber-300 text-xs font-semibold tracking-wide uppercase">
-          Classic Card Table • 2–10 Players
-        </div>
-        <h1 class="font-display text-4xl sm:text-6xl font-extrabold text-white tracking-tight drop-shadow-lg">
-          Tens <span class="text-amber-400">Card
+          <option class="bg-emerald-950 text-white" value="800">Fast (0.8s
