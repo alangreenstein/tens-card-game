@@ -841,14 +841,15 @@
 
     function toggleSelectCard(source, card, stackIndex = null) {
       const me = gameState.players[gameState.players.findIndex(p => p.id === myId)];
-      const isStackClick = source === 'stackTop' || source === 'stackBottom';
       const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id);
 
+      // Never allow deselecting a locked card (especially a face-down stackBottom anchor)
       if (isLockedCard(source, card.id, stackIndex)) {
         showToast('Locked stack card cannot be deselected. Click Clear to reset.', 'amber');
         return;
       }
 
+      // Face-down stack card: lock it immediately, do NOT auto-select matching hand cards
       if (source === 'stackBottom') {
         lockedSelection = { source, cardId: card.id, stackIndex };
         selectedCards = [{ source, card, stackIndex }];
@@ -857,6 +858,7 @@
         return;
       }
 
+      // Face-up stack top card: lock anchor + select matching cards
       if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex };
         if (card.rank === '10') {
@@ -872,6 +874,7 @@
         return;
       }
 
+      // Post-flip hand-matching phase: only equal-rank hand cards can be selected/deselected
       if (pendingHandMatchRank) {
         if (card.rank !== pendingHandMatchRank) {
           showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose');
@@ -887,12 +890,35 @@
         return;
       }
 
+      // When a stack card is locked: only allow adding/removing equal-rank cards from hand
       if (lockedSelection) {
-        if (card.rank === '10') {
+        const anchorEntry = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
+        const isFaceDownAnchor = lockedSelection.source === 'stackBottom';
+
+        if (card.rank === '10' && !isFaceDownAnchor) {
           showToast('Cannot mix a 10 with a locked stack card.', 'rose');
           return;
         }
-        const anchorEntry = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
+
+        if (isFaceDownAnchor) {
+          const allowedRank = anchorEntry?.card?.rank || card.rank;
+          if (card.rank !== allowedRank) {
+            showToast(`Only ${allowedRank}s from your hand can be selected with this card.`, 'rose');
+            return;
+          }
+          if (idx !== -1) {
+            selectedCards.splice(idx, 1);
+          } else {
+            selectedCards.push({ source: 'hand', card, stackIndex: null });
+          }
+          if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
+            selectedCards.unshift(anchorEntry);
+          }
+          playSound('card');
+          renderAll();
+          return;
+        }
+
         const anchorRank = anchorEntry?.card.rank;
         if (anchorRank && card.rank !== anchorRank) {
           showToast(`Only ${anchorRank}s can be added or removed with this stack card.`, 'rose');
@@ -908,6 +934,7 @@
         return;
       }
 
+      // Normal hand selection
       if (idx !== -1) {
         selectedCards.splice(idx, 1);
         if (selectedCards.length === 0) lockedSelection = null;
