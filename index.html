@@ -516,13 +516,13 @@
     let mode = 'solo', myId = 'local-player', roomCode = null, gameState = null, selectedCards = [], lockedSelection = null, botTimer = null, botSpeedMs = 1200;
 
     function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length) {
-      const numDecks = decksNeeded(existingPlayers.length);
+      const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks);
       let idx = 0;
       const players = existingPlayers.map(p => {
         const dealt = deck.slice(idx, idx + 19); idx += 19;
-        const stacks = [0, 1, 2, 3].map(s => ({ bottom: dealt[s * 2], top: dealt[s * 2 + 1] }));
-        return { ...p, hand: sortHand(dealt.slice(8, 19)), stacks, lastRoundPoints: 0 };
+        const stacks = [0, 1, 2, 3].map(s => ({ bottom: dealt[s * 2] || null, top: dealt[s * 2 + 1] || null }));
+        return { ...p, hand: sortHand(dealt.slice(8, 19).filter(Boolean)), stacks, lastRoundPoints: 0 };
       });
       const startIndex = Math.floor(Math.random() * players.length);
       return {
@@ -605,26 +605,64 @@
     }
 
     function scheduleBotIfNeeded() {
-      if (botTimer) clearTimeout(botTimer);
+      if (botTimer) {
+        clearTimeout(botTimer);
+        botTimer = null;
+      }
       if (mode !== 'solo' || !gameState || gameState.status !== 'playing') return;
-      const botIdx = gameState.turnIndex, bot = gameState.players[botIdx];
+      const botIdx = gameState.turnIndex;
+      const bot = gameState.players[botIdx];
       if (!bot?.isBot) return;
+
       botTimer = setTimeout(() => {
-        if (!gameState || gameState.status !== 'playing') return;
-        const groups = {};
-        const addGroup = (source, card, stackIndex) => { (groups[card.rank] ||= []).push({ source, card, stackIndex }); };
-        bot.hand.forEach(c => addGroup('hand', c));
-        bot.stacks.forEach((s, i) => { if (s.top) addGroup('stackTop', s.top, i); });
-        const ranks = Object.keys(groups), topRank = gameState.pile.length ? gameState.pile[gameState.pile.length - 1].rank : null;
-        if (!ranks.length) {
-          const mIdx = bot.stacks.findIndex(s => !s.top && s.bottom);
-          if (mIdx !== -1) executePlay(botIdx, [bot.stacks[mIdx].bottom], [{ source: 'stackBottom', cardId: bot.stacks[mIdx].bottom.id, stackIndex: mIdx }]);
-          return;
+        botTimer = null;
+        try {
+          if (!gameState || gameState.status !== 'playing' || gameState.turnIndex !== botIdx) return;
+          const currentBot = gameState.players[botIdx];
+          if (!currentBot?.isBot) return;
+
+          const groups = {};
+          const addGroup = (source, card, stackIndex) => {
+            if (!card) return;
+            (groups[card.rank] ||= []).push({ source, card, stackIndex });
+          };
+          currentBot.hand.forEach(c => addGroup('hand', c));
+          currentBot.stacks.forEach((s, i) => { if (s.top) addGroup('stackTop', s.top, i); });
+
+          const ranks = Object.keys(groups);
+          const topRank = gameState.pile.length ? gameState.pile[gameState.pile.length - 1].rank : null;
+          if (!ranks.length) {
+            const mIdx = currentBot.stacks.findIndex(s => !s.top && s.bottom);
+            if (mIdx !== -1) {
+              const bottomCard = currentBot.stacks[mIdx].bottom;
+              executePlay(botIdx, [bottomCard], [{ source: 'stackBottom', cardId: bottomCard.id, stackIndex: mIdx }]);
+              return;
+            }
+            const nextState = structuredClone(gameState);
+            nextState.turnIndex = (botIdx + 1) % nextState.players.length;
+            commitGameState(nextState);
+            scheduleBotIfNeeded();
+            return;
+          }
+
+          const nonTens = ranks.filter(r => r !== '10');
+          const chosenRank = !topRank
+            ? (nonTens.length ? nonTens : ranks).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]
+            : (nonTens.filter(r => RANK_VALUE[r] <= RANK_VALUE[topRank]).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]
+                || (groups['10'] ? '10' : nonTens.sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]));
+
+          const items = chosenRank === '10' ? [groups[chosenRank][0]] : groups[chosenRank];
+          executePlay(botIdx, items.map(i => i.card), items.map(i => ({ source: i.source, cardId: i.card.id, stackIndex: i.stackIndex })));
+        } catch (err) {
+          console.error('Bot turn error:', err);
+          if (gameState && gameState.status === 'playing') {
+            const nextState = structuredClone(gameState);
+            nextState.turnIndex = (botIdx + 1) % nextState.players.length;
+            gameState = nextState;
+            renderAll();
+            scheduleBotIfNeeded();
+          }
         }
-        const nonTens = ranks.filter(r => r !== '10');
-        const chosenRank = !topRank ? (nonTens.length ? nonTens : ranks).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0] : (nonTens.filter(r => RANK_VALUE[r] <= RANK_VALUE[topRank]).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0] || (groups['10'] ? '10' : nonTens.sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]));
-        const items = chosenRank === '10' ? [groups[chosenRank][0]] : groups[chosenRank];
-        executePlay(botIdx, items.map(i => i.card), items.map(i => ({ source: i.source, cardId: i.card.id, stackIndex: i.stackIndex })));
       }, botSpeedMs);
     }
 
