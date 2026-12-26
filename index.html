@@ -735,7 +735,7 @@
           slot.appendChild(createCardEl(st.top, { selected: selectedCards.some(sc => sc.source === 'stackTop' && sc.card.id === st.top.id), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const locked = isLockedCard('stackBottom', st.bottom.id, idx);
-          slot.appendChild(createCardBackEl({ label: locked ? st.bottom.rank : 'Flip', locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
+          slot.appendChild(createCardBackEl({ label: 'Flip', locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
         } else slot.innerHTML = `<span class="text-[10px] text-emerald-500/70">Empty</span>`;
         stacksArea.appendChild(slot);
       });
