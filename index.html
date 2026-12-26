@@ -52,7 +52,7 @@
       max-width: 960px;
       padding: 24px 16px;
     }
-    #lobby-screen .grid {
+    #lobby-screen > .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
@@ -201,13 +201,13 @@
         </div>
         <div class="shrink-0">
           <span class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1">Sound Effects</span>
-          <div role="group" aria-label="Sound Effects" class="inline-grid grid-cols-2 rounded-xl bg-emerald-900/80 border border-emerald-600/60 p-1 gap-1 w-full sm:w-auto">
+          <div role="group" aria-label="Sound Effects" class="flex items-center rounded-xl bg-emerald-900/80 border border-emerald-600/60 p-1 gap-1 w-fit overflow-hidden">
             <button id="lobby-sound-on-btn" type="button" aria-pressed="true"
-              class="py-1.5 px-3 rounded-lg text-xs font-bold bg-amber-400 text-emerald-950 shadow transition flex items-center justify-center gap-1 whitespace-nowrap min-w-0">
+              class="py-1 px-2.5 rounded-lg text-xs font-bold bg-amber-400 text-emerald-950 shadow transition flex items-center justify-center gap-1 whitespace-nowrap">
               <span>🔊</span><span>Sound</span>
             </button>
             <button id="lobby-sound-off-btn" type="button" aria-pressed="false"
-              class="py-1.5 px-3 rounded-lg text-xs font-bold text-emerald-200 hover:text-white transition flex items-center justify-center gap-1 whitespace-nowrap min-w-0">
+              class="py-1 px-2.5 rounded-lg text-xs font-bold text-emerald-200 hover:text-white transition flex items-center justify-center gap-1 whitespace-nowrap">
               <span>🔇</span><span>No Sound</span>
             </button>
           </div>
@@ -530,7 +530,7 @@
       const onBtn = document.getElementById('lobby-sound-on-btn');
       const offBtn = document.getElementById('lobby-sound-off-btn');
       if (onBtn && offBtn) {
-        const baseBtnClass = 'py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 whitespace-nowrap min-w-0';
+        const baseBtnClass = 'py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 whitespace-nowrap';
         onBtn.setAttribute('aria-pressed', String(soundEnabled));
         offBtn.setAttribute('aria-pressed', String(!soundEnabled));
         onBtn.className = soundEnabled
