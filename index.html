@@ -544,6 +544,7 @@
       const startIndex = Math.floor(Math.random() * players.length);
       return {
         status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex,
+        flipHold: null,
         pile: [], lastPlayedRank: null, sameCardCount: 0,
         lastAction: `${players[startIndex].name} starts Round ${roundNum}!`, roundSummary: null, gameWinner: null
       };
@@ -603,6 +604,8 @@
         state.lastAction = `${player.name} took pile (+${takenPts} pts).`; playSound('pickup');
       }
 
+      state.flipHold = null;
+
       if (totalPlayerCards(player) === 0) {
         const breakdown = state.players.map(p => { const pts = playerHandPoints(p); p.lastRoundPoints = pts; p.score = (p.score || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score }; }).sort((a, b) => a.totalPts - b.totalPts);
         const gameEnded = breakdown.some(b => b.totalPts >= 250);
@@ -626,13 +629,14 @@
     function scheduleBotIfNeeded() {
       if (botTimer) { clearTimeout(botTimer); botTimer = null; }
       if (mode !== 'solo' || !gameState || gameState.status !== 'playing') return;
+      if (gameState.flipHold) return;
       const botIdx = gameState.turnIndex, bot = gameState.players[botIdx];
       if (!bot?.isBot) return;
 
       botTimer = setTimeout(() => {
         botTimer = null;
         try {
-          if (!gameState || gameState.status !== 'playing' || gameState.turnIndex !== botIdx) return;
+          if (!gameState || gameState.status !== 'playing' || gameState.turnIndex !== botIdx || gameState.flipHold) return;
           const currentBot = gameState.players[botIdx];
           if (!currentBot?.isBot) return;
 
@@ -667,6 +671,7 @@
           console.error('Bot turn error:', err);
           if (gameState && gameState.status === 'playing') {
             const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
             nextState.turnIndex = (botIdx + 1) % nextState.players.length;
             gameState = nextState; renderAll(); scheduleBotIfNeeded();
           }
@@ -725,10 +730,26 @@
       }
       lobby.classList.add('hidden'); waiting.classList.add('hidden'); game.classList.remove('hidden'); topbar.classList.remove('hidden');
       const me = getMyPlayer(), myIndex = Math.max(0, gameState.players.findIndex(p => p.id === me.id));
-      const isMyTurn = gameState.turnIndex === myIndex && gameState.status === 'playing';
+      const hold = gameState.flipHold || null;
+      const holdOwner = hold ? gameState.players.find(p => p.id === hold.playerId) : null;
+      const isHoldBlockedForMe = Boolean(hold && hold.playerId !== me.id);
+      const isMyTurn = gameState.turnIndex === myIndex && gameState.status === 'playing' && !isHoldBlockedForMe;
+
+      if (hold && hold.playerId === me.id && !lockedSelection) {
+        const flippedSlot = me.stacks?.[hold.stackIndex];
+        if (flippedSlot?.top) {
+          lockedSelection = { source: 'stackTop', cardId: flippedSlot.top.id, stackIndex: hold.stackIndex };
+          const anchor = { source: 'stackTop', card: flippedSlot.top, stackIndex: hold.stackIndex };
+          if (rankKey(flippedSlot.top.rank) === '10') selectedCards = [anchor];
+          else selectedCards = dedupeSelections([anchor, ...collectMatchingCards(me, flippedSlot.top.rank, 'stackTop', flippedSlot.top.id, hold.stackIndex)]);
+        }
+      }
+
       document.getElementById('topbar-room-code').textContent = mode === 'online' ? roomCode : 'SOLO';
       document.getElementById('topbar-round').textContent = gameState.round;
-      document.getElementById('topbar-turn').textContent = isMyTurn ? 'Your Turn!' : (gameState.players[gameState.turnIndex]?.name || '—');
+      document.getElementById('topbar-turn').textContent = hold
+        ? (hold.playerId === me.id ? `Select matching ${hold.rank}s` : `${holdOwner?.name || 'Player'} selecting...`)
+        : (isMyTurn ? 'Your Turn!' : (gameState.players[gameState.turnIndex]?.name || '—'));
       const botWrap = document.getElementById('topbar-bot-speed-wrap');
       botWrap.classList.toggle('hidden', mode !== 'solo'); botWrap.classList.toggle('flex', mode === 'solo');
       const topCard = gameState.pile.length ? gameState.pile[gameState.pile.length - 1] : null;
@@ -736,7 +757,11 @@
       document.getElementById('table-decks-count').textContent = gameState.decks;
       document.getElementById('table-streak-count').textContent = `${getConsecutiveTopCount(gameState.pile)}/4`;
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
-      document.getElementById('turn-banner').textContent = gameState.lastAction || '';
+      document.getElementById('turn-banner').textContent = hold
+        ? (hold.playerId === me.id
+          ? `Flipped ${hold.rank} — select matching ${hold.rank}s or play.`
+          : `Waiting for ${holdOwner?.name || 'Player'} to finish selecting matching cards...`)
+        : (gameState.lastAction || '');
 
       const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
@@ -753,7 +778,8 @@
       gameState.players.forEach((p, idx) => {
         if (p.id === me.id) return;
         const active = idx === gameState.turnIndex && gameState.status === 'playing';
-        oppArea.insertAdjacentHTML('beforeend', `<div class="px-3 py-1.5 rounded-2xl border flex items-center gap-2.5 ${active ? 'bg-amber-500/20 border-amber-400' : 'bg-emerald-950/70 border-emerald-700/50'}"><div class="w-7 h-7 rounded-full bg-emerald-800 flex items-center justify-center text-xs font-bold">${p.isBot ? '🤖' : p.name[0].toUpperCase()}</div><div><div class="text-xs sm:text-sm font-bold leading-tight">${p.name}</div><div class="text-[11px] text-emerald-300 leading-tight">${totalPlayerCards(p)} cards • ${p.score || 0} pts</div></div></div>`);
+        const holding = hold?.playerId === p.id;
+        oppArea.insertAdjacentHTML('beforeend', `<div class="px-3 py-1.5 rounded-2xl border flex items-center gap-2.5 ${active ? 'bg-amber-500/20 border-amber-400' : 'bg-emerald-950/70 border-emerald-700/50'}"><div class="w-7 h-7 rounded-full bg-emerald-800 flex items-center justify-center text-xs font-bold">${p.isBot ? '🤖' : p.name[0].toUpperCase()}</div><div><div class="text-xs sm:text-sm font-bold leading-tight">${p.name}${holding ? ' • Selecting' : ''}</div><div class="text-[11px] text-emerald-300 leading-tight">${totalPlayerCards(p)} cards • ${p.score || 0} pts</div></div></div>`);
       });
       document.getElementById('my-player-name').textContent = me.name;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
@@ -847,6 +873,7 @@
       const me = getMyPlayer();
       const myIdx = gameState.players.findIndex(p => p.id === me?.id);
       if (!me || myIdx === -1 || gameState.turnIndex !== myIdx) return;
+      if (gameState.flipHold && gameState.flipHold.playerId !== me.id) return;
       if (lockedSelection) { showStackError('Locked stack card must be played.'); return; }
 
       const st = me.stacks[stackIndex];
@@ -858,6 +885,7 @@
       const flippedCard = nextSlot.bottom;
       nextSlot.top = flippedCard;
       nextSlot.bottom = null;
+      nextState.flipHold = { playerId: me.id, stackIndex, rank: flippedCard.rank };
 
       lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
       const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
@@ -868,14 +896,16 @@
         selectedCards = dedupeSelections([anchor, ...matches]);
       }
 
-      clearStackError();
       playSound('card');
       await commitGameState(nextState);
+      showStackError(`Flipped over ${flippedCard.rank}${flippedCard.suit}!`);
+      scheduleBotIfNeeded();
     }
 
     function toggleSelectCard(source, card, stackIndex = null) {
       const me = getMyPlayer();
       if (!me || !card) return;
+      if (gameState?.flipHold && gameState.flipHold.playerId !== me.id) return;
       const normIdx = stackIndex ?? null;
       const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx);
 
@@ -966,7 +996,7 @@
         const name = document.getElementById('player-name-input').value.trim() || 'Host';
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
         const code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, lastPlayedRank: null, sameCardCount: 0 };
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0 };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
         mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
