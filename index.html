@@ -748,7 +748,7 @@
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
 
       const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
-      const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
+      const lockedRank = lockedSelection ? rankKey(lockedAnchor?.card?.rank) : null;
 
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
       me.stacks.forEach((st, idx) => {
@@ -787,8 +787,8 @@
       const hasAnchor = Boolean(lockedSelection && getLockedAnchorEntry(me));
       playBtn.disabled = !isMyTurn || (!selectedCards.length && !hasAnchor);
       if (selectedCards.length) {
-        const isFaceDown = selectedCards.length === 1 && selectedCards[0].source === 'stackBottom';
-        previewBadge.textContent = isFaceDown ? 'Flip' : `${selectedCards.length}× ${selectedCards[0].card.rank}`;
+        const isFaceDownOnly = selectedCards.length === 1 && selectedCards[0].source === 'stackBottom';
+        previewBadge.textContent = isFaceDownOnly ? 'Flip' : `${selectedCards.length}× ${selectedCards[0].card.rank}`;
         previewBadge.classList.remove('hidden');
       } else if (hasAnchor && lockedSelection.source === 'stackBottom') {
         previewBadge.textContent = 'Flip';
@@ -849,10 +849,6 @@
       }
 
       if (lockedSelection) {
-        if (lockedSelection.source === 'stackBottom') {
-          showToast('Face-down stack card must be played alone.', 'rose');
-          return;
-        }
         const anchorEntry = getLockedAnchorEntry(me);
         const anchorRank = rankKey(anchorEntry?.card?.rank);
         if (anchorRank === '10') {
@@ -872,13 +868,7 @@
         playSound('card'); renderAll(); return;
       }
 
-      if (source === 'stackBottom') {
-        lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        selectedCards = [{ source, card, stackIndex: normIdx }];
-        playSound('card'); renderAll(); return;
-      }
-
-      if (source === 'stackTop') {
+      if (source === 'stackBottom' || source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         const anchor = { source, card, stackIndex: normIdx };
         if (rankKey(card.rank) === '10') {
