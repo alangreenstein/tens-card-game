@@ -563,7 +563,6 @@
       const state = structuredClone(gameState);
       const player = state.players[playerIndex];
       const playedCards = [];
-      let playedFaceDownRank = null;
 
       const finalSources = [...sourceInfo];
       if (!player.isBot && lockedSelection) {
@@ -580,7 +579,7 @@
         else if (item.source === 'stackTop') { const st = player.stacks[item.stackIndex]; if (st?.top?.id === item.cardId) { playedCards.push(st.top); st.top = null; } }
         else if (item.source === 'stackBottom') {
           const st = player.stacks[item.stackIndex];
-          if (st && !st.top && st.bottom?.id === item.cardId) { playedCards.push(st.bottom); playedFaceDownRank = st.bottom.rank; st.bottom = null; }
+          if (st && !st.top && st.bottom?.id === item.cardId) { playedCards.push(st.bottom); st.bottom = null; }
         }
       }
       if (!playedCards.length) return;
@@ -616,13 +615,6 @@
         pendingHandMatchRank = null;
       } else {
         pendingHandMatchRank = null;
-      }
-
-      if (mode === 'solo' && !player.isBot && playedFaceDownRank && playedFaceDownRank !== '10' && !voided && totalPlayerCards(player) > 0) {
-        if (player.hand.some(c => c.rank === playedFaceDownRank)) {
-          pendingHandMatchRank = playedFaceDownRank;
-          showToast(`Flipped ${playedFaceDownRank}! You can now select equal ${playedFaceDownRank}s from your hand.`, 'amber');
-        }
       }
 
       selectedCards = []; lockedSelection = null; clearStackError();
@@ -784,9 +776,8 @@
           const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
-          const locked = isLockedCard('stackBottom', st.bottom.id, idx);
-          const allowedByLock = !lockedSelection || locked;
-          slot.appendChild(createCardBackEl({ label: 'Flip', locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
+          const disabled = !isMyTurn || Boolean(lockedSelection);
+          slot.appendChild(createCardBackEl({ label: 'Flip', disabled, onClick: () => isMyTurn && flipAndLockMysteryStack(idx) }));
         } else slot.innerHTML = `<span class="text-[10px] text-emerald-500/70">Empty</span>`;
         stacksArea.appendChild(slot);
       });
@@ -806,8 +797,7 @@
       const playBtn = document.getElementById('play-selected-btn'), previewBadge = document.getElementById('play-preview-badge');
       playBtn.disabled = !isMyTurn || !selectedCards.length;
       if (selectedCards.length) {
-        const isFaceDown = selectedCards.length === 1 && selectedCards[0].source === 'stackBottom';
-        previewBadge.textContent = isFaceDown ? 'Flip' : `${selectedCards.length}× ${selectedCards[0].card.rank}`;
+        previewBadge.textContent = `${selectedCards.length}× ${selectedCards[0].card.rank}`;
         previewBadge.classList.remove('hidden');
       } else previewBadge.classList.add('hidden');
 
@@ -849,8 +839,38 @@
       const st = me.stacks[lockedSelection.stackIndex];
       if (!st) return null;
       if (lockedSelection.source === 'stackTop' && st.top?.id === lockedSelection.cardId) return { source: 'stackTop', card: st.top, stackIndex: lockedSelection.stackIndex };
-      if (lockedSelection.source === 'stackBottom' && st.bottom?.id === lockedSelection.cardId) return { source: 'stackBottom', card: st.bottom, stackIndex: lockedSelection.stackIndex };
       return null;
+    }
+
+    async function flipAndLockMysteryStack(stackIndex) {
+      if (!gameState || gameState.status !== 'playing') return;
+      const me = getMyPlayer();
+      const myIdx = gameState.players.findIndex(p => p.id === me?.id);
+      if (!me || myIdx === -1 || gameState.turnIndex !== myIdx) return;
+      if (lockedSelection) { showStackError('Locked stack card must be played.'); return; }
+
+      const st = me.stacks[stackIndex];
+      if (!st || st.top || !st.bottom) return;
+
+      const nextState = structuredClone(gameState);
+      const nextMe = nextState.players[myIdx];
+      const nextSlot = nextMe.stacks[stackIndex];
+      const flippedCard = nextSlot.bottom;
+      nextSlot.top = flippedCard;
+      nextSlot.bottom = null;
+
+      lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
+      const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
+      if (rankKey(flippedCard.rank) === '10') {
+        selectedCards = [anchor];
+      } else {
+        const matches = collectMatchingCards(nextMe, flippedCard.rank, 'stackTop', flippedCard.id, stackIndex);
+        selectedCards = dedupeSelections([anchor, ...matches]);
+      }
+
+      clearStackError();
+      playSound('card');
+      await commitGameState(nextState);
     }
 
     function toggleSelectCard(source, card, stackIndex = null) {
@@ -867,17 +887,13 @@
 
       // 2. While a stack card is locked: block unrelated cards; allow toggling matching non-anchor cards
       if (lockedSelection) {
-        if (lockedSelection.source === 'stackBottom') {
-          showStackError('Face-down stack card must be played alone.');
-          return;
-        }
         const anchorEntry = getLockedAnchorEntry(me);
         const anchorRank = rankKey(anchorEntry?.card?.rank);
         if (anchorRank === '10') {
           showStackError('Locked 10 must be played alone.');
           return;
         }
-        if (source === 'stackBottom' || rankKey(card.rank) !== anchorRank) {
+        if (rankKey(card.rank) !== anchorRank) {
           showStackError(`Only matching ${anchorRank}s can be selected or deselected with this stack card.`);
           return;
         }
@@ -891,12 +907,10 @@
         playSound('card'); renderAll(); return;
       }
 
-      // 3. Clicking a face-down stack card: lock it alone
+      // 3. Clicking a face-down stack card: flip to face-up and lock
       if (source === 'stackBottom') {
-        lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        selectedCards = [{ source, card, stackIndex: normIdx }];
-        clearStackError();
-        playSound('card'); renderAll(); return;
+        flipAndLockMysteryStack(normIdx);
+        return;
       }
 
       // 4. Clicking a face-up stack top card: lock it + auto-select matching cards in hand & other stacks
