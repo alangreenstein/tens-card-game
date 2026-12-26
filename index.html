@@ -120,11 +120,11 @@
 
     @keyframes toastSlide {
       0% { transform: translate(-50%, -18px); opacity: 0; }
-      15% { transform: translate(-50%, 0); opacity: 1; }
-      85% { transform: translate(-50%, 0); opacity: 1; }
+      12% { transform: translate(-50%, 0); opacity: 1; }
+      88% { transform: translate(-50%, 0); opacity: 1; }
       100% { transform: translate(-50%, -12px); opacity: 0; }
     }
-    .animate-toast { animation: toastSlide 3.8s ease-in-out forwards; }
+    .animate-toast { animation: toastSlide 3s ease-in-out forwards; }
 
     .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
     .scrollbar-thin::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 999px; }
@@ -346,7 +346,7 @@
           <div id="my-stacks-area" class="flex items-center justify-center gap-2.5 sm:gap-4 flex-wrap"></div>
         </div>
         <div class="w-full flex flex-col items-center">
-          <div id="stack-error-msg" role="alert" aria-live="polite" class="hidden mb-1.5 px-3 py-1 rounded-full bg-rose-600/95 border border-rose-300/60 text-white text-xs font-bold shadow-md transition-opacity duration-200"></div>
+          <div id="stack-error-msg" role="alert" aria-live="polite" class="hidden mb-1.5 px-3.5 py-1.5 rounded-full bg-rose-600/95 border border-rose-300/60 text-white text-sm sm:text-base font-bold shadow-md transition-opacity duration-200"></div>
           <div class="text-[10px] uppercase tracking-wider font-semibold text-emerald-300/80 mb-1 text-center">Your Hand</div>
           <div id="my-hand-area" class="w-full overflow-x-auto pb-1.5 pt-3 px-3 sm:px-4 scrollbar-thin">
             <div id="my-hand-track" class="flex items-center gap-1.5 sm:gap-2 w-max"></div>
@@ -408,7 +408,8 @@
       appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
     };
 
-    const STACK_ERROR_DURATION_MS = 2000;
+    const STACK_ERROR_DURATION_MS = 3000;
+    const TOAST_DURATION_MS = 3000;
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
 
@@ -439,10 +440,10 @@
       const bg = color === 'amber' ? 'bg-amber-500 text-emerald-950'
         : color === 'rose' ? 'bg-rose-600 text-white'
         : 'bg-emerald-900/95 text-white border border-emerald-500/60';
-      el.className = `animate-toast px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-xl ${bg}`;
+      el.className = `animate-toast px-4 py-2 rounded-full text-sm sm:text-base font-bold shadow-xl ${bg}`;
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => el.remove(), 3900);
+      setTimeout(() => el.remove(), TOAST_DURATION_MS + 100);
     }
 
     window.addEventListener('error', (e) => {
