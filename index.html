@@ -82,13 +82,13 @@
     .playing-card.selected {
       transform: translateY(-10px) scale(1.03);
       border-color: #f59e0b;
-      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.75), 0 12px 22px rgba(0,0,0,0.5);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.85), 0 12px 22px rgba(0,0,0,0.55);
       z-index: 20;
     }
     .playing-card.locked-card {
       transform: translateY(-12px) scale(1.04);
       border-color: #38bdf8;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.9), 0 12px 22px rgba(0,0,0,0.55);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.95), 0 12px 22px rgba(0,0,0,0.6);
       z-index: 25;
     }
     .playing-card.disabled-card { cursor: not-allowed; opacity: 0.78; }
@@ -408,10 +408,7 @@
       appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
     };
 
-    let fb = null;
-    let fbError = null;
-    let authReadyPromise = null;
-    let roomUnsub = null;
+    let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
 
     function showToast(msg, color = 'emerald') {
       const container = document.getElementById('toast-container');
@@ -440,14 +437,9 @@
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
         ]);
         const app = initializeApp(firebaseConfig);
-        const auth = authMod.getAuth(app);
-        const db = fsMod.getFirestore(app);
-        fb = { app, auth, db, authMod, fsMod };
+        fb = { app, auth: authMod.getAuth(app), db: fsMod.getFirestore(app), authMod, fsMod };
         return fb;
-      } catch (err) {
-        fbError = err;
-        throw err;
-      }
+      } catch (err) { fbError = err; throw err; }
     }
 
     async function ensureAuth() {
@@ -455,11 +447,8 @@
       if (auth.currentUser) return auth.currentUser;
       if (!authReadyPromise) {
         authReadyPromise = (async () => {
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await authMod.signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await authMod.signInAnonymously(auth);
-          }
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await authMod.signInWithCustomToken(auth, __initial_auth_token);
+          else await authMod.signInAnonymously(auth);
           if (!auth.currentUser) throw new Error('Anonymous sign-in returned no user');
           return auth.currentUser;
         })().finally(() => { authReadyPromise = null; });
@@ -474,9 +463,7 @@
       if (!soundEnabled) return;
       try {
         if (!audioCtx) audioCtx = new AudioCtx();
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.connect(gain); gain.connect(audioCtx.destination);
         if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
         else if (type === 'void') { osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25); osc.start(now); osc.stop(now + 0.26); }
@@ -490,6 +477,7 @@
     const POINT_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 20, J: 10, Q: 10, K: 10 };
     const decksNeeded = (n) => (n <= 2 ? 1 : n <= 5 ? 2 : n <= 8 ? 3 : 4);
     const pilePoints = (pile) => pile.reduce((s, c) => s + POINT_VALUE[c.rank], 0);
+    const rankKey = (r) => String(r ?? '').trim();
     const generateRoomCode = () => {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
@@ -532,18 +520,9 @@
       });
       const startIndex = Math.floor(Math.random() * players.length);
       return {
-        status: 'playing',
-        round: roundNum,
-        maxPlayers,
-        decks: numDecks,
-        players,
-        turnIndex: startIndex,
-        pile: [],
-        lastPlayedRank: null,
-        sameCardCount: 0,
-        lastAction: `${players[startIndex].name} starts Round ${roundNum}!`,
-        roundSummary: null,
-        gameWinner: null
+        status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex,
+        pile: [], lastPlayedRank: null, sameCardCount: 0,
+        lastAction: `${players[startIndex].name} starts Round ${roundNum}!`, roundSummary: null, gameWinner: null
       };
     }
 
@@ -569,11 +548,7 @@
           s => s.source === lockedSelection.source && s.cardId === lockedSelection.cardId && (s.stackIndex ?? null) === (lockedSelection.stackIndex ?? null)
         );
         if (!alreadyPresent) {
-          finalSources.unshift({
-            source: lockedSelection.source,
-            cardId: lockedSelection.cardId,
-            stackIndex: lockedSelection.stackIndex ?? null
-          });
+          finalSources.unshift({ source: lockedSelection.source, cardId: lockedSelection.cardId, stackIndex: lockedSelection.stackIndex ?? null });
         }
       }
 
@@ -582,23 +557,15 @@
         else if (item.source === 'stackTop') { const st = player.stacks[item.stackIndex]; if (st?.top?.id === item.cardId) { playedCards.push(st.top); st.top = null; } }
         else if (item.source === 'stackBottom') {
           const st = player.stacks[item.stackIndex];
-          if (st && !st.top && st.bottom?.id === item.cardId) {
-            playedCards.push(st.bottom);
-            playedFaceDownRank = st.bottom.rank;
-            st.bottom = null;
-          }
+          if (st && !st.top && st.bottom?.id === item.cardId) { playedCards.push(st.bottom); playedFaceDownRank = st.bottom.rank; st.bottom = null; }
         }
       }
       if (!playedCards.length) return;
       const playedRank = playedCards[0].rank;
       if (playedRank === '10' && playedCards.length > 1) { showToast('Only one 10 can be played at a time.', 'rose'); return; }
 
-      if (state.lastPlayedRank === playedRank) {
-        state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
-      } else {
-        state.lastPlayedRank = playedRank;
-        state.sameCardCount = playedCards.length;
-      }
+      if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
+      else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
 
       const prevTopRank = state.pile.length ? state.pile[state.pile.length - 1].rank : null;
       let goAgain = false, voided = false, pickedUp = false;
@@ -613,18 +580,13 @@
         state.pile = [...playedCards]; pickedUp = true;
         state.lastAction = `${player.name} took pile (+${takenPts} pts).`; playSound('pickup');
       }
+
       if (totalPlayerCards(player) === 0) {
         const breakdown = state.players.map(p => { const pts = playerHandPoints(p); p.lastRoundPoints = pts; p.score = (p.score || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score }; }).sort((a, b) => a.totalPts - b.totalPts);
         const gameEnded = breakdown.some(b => b.totalPts >= 250);
         const lastCard = playedCards[playedCards.length - 1] || state.pile[state.pile.length - 1] || null;
         state.status = gameEnded ? 'gameover' : 'roundover';
-        state.roundSummary = {
-          winnerName: player.name,
-          lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null,
-          breakdown,
-          gameEnded,
-          champion: gameEnded ? breakdown[0].name : null
-        };
+        state.roundSummary = { winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, breakdown, gameEnded, champion: gameEnded ? breakdown[0].name : null };
         pendingHandMatchRank = null;
       } else if (!goAgain) {
         state.turnIndex = (state.turnIndex + 1) % state.players.length;
@@ -634,28 +596,22 @@
       }
 
       if (mode === 'solo' && !player.isBot && playedFaceDownRank && playedFaceDownRank !== '10' && !voided && totalPlayerCards(player) > 0) {
-        const hasMatchingHandCard = player.hand.some(c => c.rank === playedFaceDownRank);
-        if (hasMatchingHandCard) {
+        if (player.hand.some(c => c.rank === playedFaceDownRank)) {
           pendingHandMatchRank = playedFaceDownRank;
           showToast(`Flipped ${playedFaceDownRank}! You can now select equal ${playedFaceDownRank}s from your hand.`, 'amber');
         }
       }
 
-      selectedCards = [];
-      lockedSelection = null;
+      selectedCards = []; lockedSelection = null;
       await commitGameState(state);
       if (mode === 'solo' && (voided || pickedUp)) showToast(state.lastAction, voided ? 'amber' : 'rose');
       scheduleBotIfNeeded();
     }
 
     function scheduleBotIfNeeded() {
-      if (botTimer) {
-        clearTimeout(botTimer);
-        botTimer = null;
-      }
+      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
       if (mode !== 'solo' || !gameState || gameState.status !== 'playing') return;
-      const botIdx = gameState.turnIndex;
-      const bot = gameState.players[botIdx];
+      const botIdx = gameState.turnIndex, bot = gameState.players[botIdx];
       if (!bot?.isBot) return;
 
       botTimer = setTimeout(() => {
@@ -666,10 +622,7 @@
           if (!currentBot?.isBot) return;
 
           const groups = {};
-          const addGroup = (source, card, stackIndex) => {
-            if (!card) return;
-            (groups[card.rank] ||= []).push({ source, card, stackIndex });
-          };
+          const addGroup = (source, card, stackIndex) => { if (card) (groups[card.rank] ||= []).push({ source, card, stackIndex }); };
           currentBot.hand.forEach(c => addGroup('hand', c, null));
           currentBot.stacks.forEach((s, i) => { if (s.top) addGroup('stackTop', s.top, i); });
 
@@ -684,9 +637,7 @@
             }
             const nextState = structuredClone(gameState);
             nextState.turnIndex = (botIdx + 1) % nextState.players.length;
-            commitGameState(nextState);
-            scheduleBotIfNeeded();
-            return;
+            commitGameState(nextState); scheduleBotIfNeeded(); return;
           }
 
           const nonTens = ranks.filter(r => r !== '10');
@@ -702,9 +653,7 @@
           if (gameState && gameState.status === 'playing') {
             const nextState = structuredClone(gameState);
             nextState.turnIndex = (botIdx + 1) % nextState.players.length;
-            gameState = nextState;
-            renderAll();
-            scheduleBotIfNeeded();
+            gameState = nextState; renderAll(); scheduleBotIfNeeded();
           }
         }
       }, botSpeedMs);
@@ -740,18 +689,11 @@
     }
 
     function isLockedCard(source, cardId, stackIndex = null) {
-      return Boolean(
-        lockedSelection &&
-        lockedSelection.source === source &&
-        lockedSelection.cardId === cardId &&
-        (lockedSelection.stackIndex ?? null) === (stackIndex ?? null)
-      );
+      return Boolean(lockedSelection && lockedSelection.source === source && lockedSelection.cardId === cardId && (lockedSelection.stackIndex ?? null) === (stackIndex ?? null));
     }
 
     function isSelectedCard(source, cardId, stackIndex = null) {
-      return selectedCards.some(
-        sc => sc.source === source && sc.card.id === cardId && (sc.stackIndex ?? null) === (stackIndex ?? null)
-      );
+      return selectedCards.some(sc => sc.source === source && sc.card.id === cardId && (sc.stackIndex ?? null) === (stackIndex ?? null));
     }
 
     function renderAll() {
@@ -781,25 +723,16 @@
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
       document.getElementById('turn-banner').textContent = gameState.lastAction || '';
 
-      const rankEl = document.getElementById('pile-value-rank');
-      const countEl = document.getElementById('pile-value-count');
+      const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
       const activeCount = gameState.lastPlayedRank ? (gameState.sameCardCount || 0) : getConsecutiveTopCount(gameState.pile);
-      if (activeRank && activeCount > 0) {
-        rankEl.textContent = activeRank;
-        countEl.textContent = `${activeCount} played`;
-      } else {
-        rankEl.textContent = '—';
-        countEl.textContent = '0 played';
-      }
+      if (activeRank && activeCount > 0) { rankEl.textContent = activeRank; countEl.textContent = `${activeCount} played`; }
+      else { rankEl.textContent = '—'; countEl.textContent = '0 played'; }
 
       const pileZone = document.getElementById('center-pile-cards');
       pileZone.replaceChildren();
-      if (topCard) {
-        pileZone.appendChild(createCardEl(topCard, { disabled: true }));
-      } else {
-        pileZone.innerHTML = `<span class="text-xs font-semibold text-emerald-300/70 text-center">Empty Pile</span>`;
-      }
+      if (topCard) pileZone.appendChild(createCardEl(topCard, { disabled: true }));
+      else pileZone.innerHTML = `<span class="text-xs font-semibold text-emerald-300/70 text-center">Empty Pile</span>`;
 
       const oppArea = document.getElementById('opponents-area'); oppArea.innerHTML = '';
       gameState.players.forEach((p, idx) => {
@@ -810,6 +743,7 @@
       document.getElementById('my-player-name').textContent = me.name;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
+
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
       me.stacks.forEach((st, idx) => {
         const slot = document.createElement('div');
@@ -827,6 +761,7 @@
         } else slot.innerHTML = `<span class="text-[10px] text-emerald-500/70">Empty</span>`;
         stacksArea.appendChild(slot);
       });
+
       const handArea = document.getElementById('my-hand-area'), handTrack = document.getElementById('my-hand-track'), prevCount = handTrack.children.length;
       handTrack.innerHTML = '';
       if (!me.hand.length) { handTrack.className = 'flex items-center justify-center w-full'; handTrack.innerHTML = `<div class="text-xs text-emerald-300/80 py-4">No cards in hand</div>`; }
@@ -835,26 +770,22 @@
         me.hand.forEach(c => handTrack.appendChild(createCardEl(c, { selected: isSelectedCard('hand', c.id, null), disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('hand', c, null) })));
         if (prevCount !== me.hand.length) handArea.scrollLeft = 0;
       }
+
       const playBtn = document.getElementById('play-selected-btn'), clearBtn = document.getElementById('clear-selection-btn'), previewBadge = document.getElementById('play-preview-badge');
       playBtn.disabled = clearBtn.disabled = !isMyTurn || !selectedCards.length;
       if (selectedCards.length) {
         const isFaceDown = selectedCards.length === 1 && selectedCards[0].source === 'stackBottom';
         previewBadge.textContent = isFaceDown ? 'Flip' : `${selectedCards.length}× ${selectedCards[0].card.rank}`;
         previewBadge.classList.remove('hidden');
-      } else {
-        previewBadge.classList.add('hidden');
-      }
+      } else previewBadge.classList.add('hidden');
+
       const summaryModal = document.getElementById('round-summary-modal');
       if (gameState.status === 'roundover' || gameState.status === 'gameover') {
         summaryModal.classList.remove('hidden');
-        const sum = gameState.roundSummary;
-        const lc = sum.lastCardPlayed;
+        const sum = gameState.roundSummary, lc = sum.lastCardPlayed;
         document.getElementById('round-summary-last-card').textContent = lc ? `${lc.rank}${lc.suit}` : '—';
         document.getElementById('round-summary-title').textContent = sum.gameEnded ? `🏆 ${sum.champion} Wins!` : `${sum.winnerName} Went Out!`;
-        document.getElementById('round-summary-scores').innerHTML = sum.breakdown.map((b, i) => {
-          const handText = b.roundPts === 0 ? 'Went out (0 pts)' : `${b.roundPts} pts in hand`;
-          return `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-900/70 text-sm"><div><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-[11px] text-emerald-300">${handText}</span></div><strong class="text-amber-300">${b.totalPts} pts</strong></div>`;
-        }).join('');
+        document.getElementById('round-summary-scores').innerHTML = sum.breakdown.map((b, i) => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-900/70 text-sm"><div><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-[11px] text-emerald-300">${b.roundPts === 0 ? 'Went out (0 pts)' : `${b.roundPts} pts in hand`}</span></div><strong class="text-amber-300">${b.totalPts} pts</strong></div>`).join('');
       } else summaryModal.classList.add('hidden');
     }
 
@@ -863,46 +794,30 @@
       return entries.filter(e => {
         const key = `${e.source}:${e.card.id}:${e.stackIndex ?? ''}`;
         if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
+        seen.add(key); return true;
       });
     }
 
     function collectMatchingCards(me, rank, excludeSource = null, excludeCardId = null, excludeStackIndex = null) {
-      const targetRank = String(rank).trim();
+      const targetRank = rankKey(rank);
       const matches = [];
-      (me.hand || []).forEach(c => {
-        if (String(c.rank).trim() === targetRank) {
-          matches.push({ source: 'hand', card: c, stackIndex: null });
-        }
-      });
+      (me.hand || []).forEach(c => { if (rankKey(c.rank) === targetRank) matches.push({ source: 'hand', card: c, stackIndex: null }); });
       (me.stacks || []).forEach((st, i) => {
-        if (!st?.top || String(st.top.rank).trim() !== targetRank) return;
-        const isExcluded =
-          excludeSource === 'stackTop' &&
-          st.top.id === excludeCardId &&
-          (excludeStackIndex ?? null) === i;
-        if (!isExcluded) {
-          matches.push({ source: 'stackTop', card: st.top, stackIndex: i });
-        }
+        if (!st?.top || rankKey(st.top.rank) !== targetRank) return;
+        const isExcluded = excludeSource === 'stackTop' && st.top.id === excludeCardId && (excludeStackIndex ?? null) === i;
+        if (!isExcluded) matches.push({ source: 'stackTop', card: st.top, stackIndex: i });
       });
       return matches;
     }
 
     function getLockedAnchorEntry(me) {
       if (!lockedSelection) return null;
-      const existing = selectedCards.find(
-        sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex)
-      );
+      const existing = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
       if (existing) return existing;
       const st = me.stacks[lockedSelection.stackIndex];
       if (!st) return null;
-      if (lockedSelection.source === 'stackTop' && st.top?.id === lockedSelection.cardId) {
-        return { source: 'stackTop', card: st.top, stackIndex: lockedSelection.stackIndex };
-      }
-      if (lockedSelection.source === 'stackBottom' && st.bottom?.id === lockedSelection.cardId) {
-        return { source: 'stackBottom', card: st.bottom, stackIndex: lockedSelection.stackIndex };
-      }
+      if (lockedSelection.source === 'stackTop' && st.top?.id === lockedSelection.cardId) return { source: 'stackTop', card: st.top, stackIndex: lockedSelection.stackIndex };
+      if (lockedSelection.source === 'stackBottom' && st.bottom?.id === lockedSelection.cardId) return { source: 'stackBottom', card: st.bottom, stackIndex: lockedSelection.stackIndex };
       return null;
     }
 
@@ -910,9 +825,7 @@
       const me = getMyPlayer();
       if (!me || !card) return;
       const normIdx = stackIndex ?? null;
-      const idx = selectedCards.findIndex(
-        sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx
-      );
+      const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx);
 
       if (isLockedCard(source, card.id, normIdx)) {
         showToast('Locked stack card cannot be deselected. Click Clear to reset.', 'amber');
@@ -922,76 +835,49 @@
       if (source === 'stackBottom') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         selectedCards = [{ source, card, stackIndex: normIdx }];
-        playSound('card');
-        renderAll();
-        return;
+        playSound('card'); renderAll(); return;
       }
 
       if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         const anchor = { source, card, stackIndex: normIdx };
-        if (String(card.rank).trim() === '10') {
+        if (rankKey(card.rank) === '10') {
           selectedCards = [anchor];
         } else {
           const matches = collectMatchingCards(me, card.rank, source, card.id, normIdx);
           selectedCards = dedupeSelections([anchor, ...matches]);
+          if (!matches.length) showToast(`Locked ${card.rank} (no matching ${card.rank}s in hand or other stacks).`, 'emerald');
         }
-        playSound('card');
-        renderAll();
-        return;
+        playSound('card'); renderAll(); return;
       }
 
       if (pendingHandMatchRank) {
-        if (String(card.rank).trim() !== String(pendingHandMatchRank).trim()) {
-          showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose');
-          return;
-        }
+        if (rankKey(card.rank) !== rankKey(pendingHandMatchRank)) { showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose'); return; }
         if (idx !== -1) selectedCards.splice(idx, 1);
         else selectedCards.push({ source: 'hand', card, stackIndex: null });
         selectedCards = dedupeSelections(selectedCards);
-        playSound('card');
-        renderAll();
-        return;
+        playSound('card'); renderAll(); return;
       }
 
       if (lockedSelection) {
         const anchorEntry = getLockedAnchorEntry(me);
         const isFaceDownAnchor = lockedSelection.source === 'stackBottom';
         const anchorRank = anchorEntry?.card?.rank;
-
-        if (!isFaceDownAnchor && String(card.rank).trim() === '10') {
-          showToast('Cannot mix a 10 with a locked stack card.', 'rose');
-          return;
-        }
-        if (anchorRank && String(card.rank).trim() !== String(anchorRank).trim()) {
-          showToast(`Only ${anchorRank}s can be selected or deselected with this stack card.`, 'rose');
-          return;
-        }
-
+        if (!isFaceDownAnchor && rankKey(card.rank) === '10') { showToast('Cannot mix a 10 with a locked stack card.', 'rose'); return; }
+        if (anchorRank && rankKey(card.rank) !== rankKey(anchorRank)) { showToast(`Only ${anchorRank}s can be selected or deselected with this stack card.`, 'rose'); return; }
         if (idx !== -1) selectedCards.splice(idx, 1);
         else selectedCards.push({ source, card, stackIndex: normIdx });
-
-        if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
-          selectedCards.unshift(anchorEntry);
-        }
+        if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) selectedCards.unshift(anchorEntry);
         selectedCards = dedupeSelections(selectedCards);
-        playSound('card');
-        renderAll();
-        return;
+        playSound('card'); renderAll(); return;
       }
 
-      if (idx !== -1) {
-        selectedCards.splice(idx, 1);
-      } else if (String(card.rank).trim() === '10') {
-        selectedCards = [{ source, card, stackIndex: normIdx }];
-      } else if (selectedCards.length && String(selectedCards[0].card.rank).trim() === String(card.rank).trim()) {
-        selectedCards.push({ source, card, stackIndex: normIdx });
-      } else {
-        selectedCards = collectMatchingCards(me, card.rank);
-      }
+      if (idx !== -1) selectedCards.splice(idx, 1);
+      else if (rankKey(card.rank) === '10') selectedCards = [{ source, card, stackIndex: normIdx }];
+      else if (selectedCards.length && rankKey(selectedCards[0].card.rank) === rankKey(card.rank)) selectedCards.push({ source, card, stackIndex: normIdx });
+      else selectedCards = collectMatchingCards(me, card.rank);
       selectedCards = dedupeSelections(selectedCards);
-      playSound('card');
-      renderAll();
+      playSound('card'); renderAll();
     }
 
     document.getElementById('start-solo-btn').addEventListener('click', () => {
