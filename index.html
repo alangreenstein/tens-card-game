@@ -335,8 +335,7 @@
             <span id="my-cards-count" class="text-xs text-emerald-300">19 cards left</span>
           </div>
           <div class="flex items-center gap-2">
-            <button id="clear-selection-btn" type="button" class="px-3 py-1 rounded-xl bg-emerald-800/90 text-xs font-semibold text-emerald-100 disabled:opacity-40" disabled>Clear</button>
-            <button id="play-selected-btn" type="button" class="px-3.5 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-xs sm:text-sm font-bold shadow-lg disabled:opacity-40 flex items-center gap-2" disabled>
+            <button id="play-selected-btn" type="button" class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-xs sm:text-sm font-bold shadow-lg disabled:opacity-40 flex items-center gap-2" disabled>
               <span>Play Selected</span>
               <span id="play-preview-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-950/20 text-[11px] font-extrabold"></span>
             </button>
@@ -562,10 +561,7 @@
       }
       if (!playedCards.length) return;
       const playedRank = playedCards[0].rank;
-      if (playedRank === '10' && playedCards.length > 1 && !lockedSelection) {
-        showToast('Only one 10 can be played at a time.', 'rose');
-        return;
-      }
+      if (playedRank === '10' && playedCards.length > 1) { showToast('Only one 10 can be played at a time.', 'rose'); return; }
 
       if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
       else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
@@ -679,7 +675,7 @@
 
     function createCardBackEl(opts = {}) {
       const el = document.createElement('div');
-      el.className = `playing-card card-back ${opts.locked ? 'locked-card' : (opts.selected ? 'selected' : '')} ${opts.disabled ? 'disabled-card' : ''}`;
+      el.className = `playing-card card-back ${opts.locked ? 'locked-card' : ''} ${opts.disabled ? 'disabled-card' : ''}`;
       if (opts.label) { const s = document.createElement('span'); s.className = 'absolute inset-0 flex items-center justify-center text-[10px] font-black uppercase tracking-wider text-amber-300 z-10'; s.textContent = opts.label; el.appendChild(s); }
       if (opts.locked) {
         const badge = document.createElement('span');
@@ -747,6 +743,9 @@
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
 
+      const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
+      const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
+
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
       me.stacks.forEach((st, idx) => {
         const slot = document.createElement('div');
@@ -754,13 +753,16 @@
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.top) {
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const locked = isLockedCard('stackBottom', st.bottom.id, idx);
-          slot.appendChild(createCardBackEl({ label: 'Flip', selected: isSelectedCard('stackBottom', st.bottom.id, idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
+          const allowedByLock = !lockedSelection || locked;
+          slot.appendChild(createCardBackEl({ label: 'Flip', locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
         } else slot.innerHTML = `<span class="text-[10px] text-emerald-500/70">Empty</span>`;
         stacksArea.appendChild(slot);
       });
@@ -770,12 +772,15 @@
       if (!me.hand.length) { handTrack.className = 'flex items-center justify-center w-full'; handTrack.innerHTML = `<div class="text-xs text-emerald-300/80 py-4">No cards in hand</div>`; }
       else {
         handTrack.className = 'flex items-center gap-1.5 sm:gap-2 w-max';
-        me.hand.forEach(c => handTrack.appendChild(createCardEl(c, { selected: isSelectedCard('hand', c.id, null), disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('hand', c, null) })));
+        me.hand.forEach(c => {
+          const allowedByLock = !lockedSelection || (lockedRank && lockedRank !== '10' && rankKey(c.rank) === lockedRank);
+          handTrack.appendChild(createCardEl(c, { selected: isSelectedCard('hand', c.id, null), disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('hand', c, null) }));
+        });
         if (prevCount !== me.hand.length) handArea.scrollLeft = 0;
       }
 
-      const playBtn = document.getElementById('play-selected-btn'), clearBtn = document.getElementById('clear-selection-btn'), previewBadge = document.getElementById('play-preview-badge');
-      playBtn.disabled = clearBtn.disabled = !isMyTurn || !selectedCards.length;
+      const playBtn = document.getElementById('play-selected-btn'), previewBadge = document.getElementById('play-preview-badge');
+      playBtn.disabled = !isMyTurn || !selectedCards.length;
       if (selectedCards.length) {
         const isFaceDown = selectedCards.length === 1 && selectedCards[0].source === 'stackBottom';
         previewBadge.textContent = isFaceDown ? 'Flip' : `${selectedCards.length}× ${selectedCards[0].card.rank}`;
@@ -830,54 +835,46 @@
       const normIdx = stackIndex ?? null;
       const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx);
 
-      // 1. Locked anchor card cannot be deselected except via Clear.
+      // 1. Clicking the locked stack anchor itself: never deselect
       if (isLockedCard(source, card.id, normIdx)) {
-        showToast('Locked stack card must be played. Click Clear to reset.', 'amber');
+        showToast('Locked stack card must be played.', 'amber');
         return;
       }
 
-      // 2. Face-down stack card: lock it as anchor and also select any matching cards in hand & other face-up stacks.
-      if (source === 'stackBottom') {
-        lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        const anchor = { source, card, stackIndex: normIdx };
-        const matches = rankKey(card.rank) === '10'
-          ? []
-          : collectMatchingCards(me, card.rank);
-        selectedCards = dedupeSelections([anchor, ...matches]);
-        if (matches.length) {
-          showToast(`Locked mystery card + selected ${matches.length} matching ${card.rank}(s).`, 'amber');
+      // 2. While a stack card is locked: block unrelated cards; allow toggling matching non-anchor cards
+      if (lockedSelection) {
+        if (lockedSelection.source === 'stackBottom') {
+          showToast('Face-down stack card must be played alone.', 'rose');
+          return;
         }
+        const anchorEntry = getLockedAnchorEntry(me);
+        const anchorRank = rankKey(anchorEntry?.card?.rank);
+        if (anchorRank === '10') {
+          showToast('Locked 10 must be played alone.', 'rose');
+          return;
+        }
+        if (source === 'stackBottom' || rankKey(card.rank) !== anchorRank) {
+          showToast(`Only matching ${anchorRank}s can be selected or deselected with this stack card.`, 'rose');
+          return;
+        }
+        if (idx !== -1) selectedCards.splice(idx, 1);
+        else selectedCards.push({ source, card, stackIndex: normIdx });
+        if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
+          selectedCards.unshift(anchorEntry);
+        }
+        selectedCards = dedupeSelections(selectedCards);
         playSound('card'); renderAll(); return;
       }
 
-      // 3. Face-up stack card:
-      //    - If already selected (and not the locked anchor), allow deselecting/re-selecting it when a lock is active.
-      //    - Otherwise lock it as anchor and select matching cards in hand & other face-up stacks.
-      if (source === 'stackTop') {
-        if (lockedSelection) {
-          const anchorEntry = getLockedAnchorEntry(me);
-          const anchorRank = anchorEntry?.card?.rank;
-          if (lockedSelection.source === 'stackBottom') {
-            showToast('Mystery card is locked. Click Clear to switch cards.', 'rose');
-            return;
-          }
-          if (rankKey(card.rank) === '10') {
-            showToast('Cannot mix a 10 with a locked stack card.', 'rose');
-            return;
-          }
-          if (anchorRank && rankKey(card.rank) !== rankKey(anchorRank)) {
-            showToast(`Only ${anchorRank}s can be selected or deselected with this locked stack card.`, 'rose');
-            return;
-          }
-          if (idx !== -1) selectedCards.splice(idx, 1);
-          else selectedCards.push({ source, card, stackIndex: normIdx });
-          if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
-            selectedCards.unshift(anchorEntry);
-          }
-          selectedCards = dedupeSelections(selectedCards);
-          playSound('card'); renderAll(); return;
-        }
+      // 3. Clicking a face-down stack card: lock it alone
+      if (source === 'stackBottom') {
+        lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
+        selectedCards = [{ source, card, stackIndex: normIdx }];
+        playSound('card'); renderAll(); return;
+      }
 
+      // 4. Clicking a face-up stack top card: lock it + auto-select matching cards in hand & other stacks
+      if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         const anchor = { source, card, stackIndex: normIdx };
         if (rankKey(card.rank) === '10') {
@@ -885,12 +882,11 @@
         } else {
           const matches = collectMatchingCards(me, card.rank, source, card.id, normIdx);
           selectedCards = dedupeSelections([anchor, ...matches]);
-          if (!matches.length) showToast(`Locked ${card.rank} (no matching ${card.rank}s in hand or other stacks).`, 'emerald');
         }
         playSound('card'); renderAll(); return;
       }
 
-      // 4. Hand card after flipping a face-down stack card.
+      // 5. Post-flip hand-matching phase
       if (pendingHandMatchRank) {
         if (rankKey(card.rank) !== rankKey(pendingHandMatchRank)) { showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose'); return; }
         if (idx !== -1) selectedCards.splice(idx, 1);
@@ -899,21 +895,7 @@
         playSound('card'); renderAll(); return;
       }
 
-      // 5. Hand card while a stack card is locked.
-      if (lockedSelection) {
-        const anchorEntry = getLockedAnchorEntry(me);
-        const isFaceDownAnchor = lockedSelection.source === 'stackBottom';
-        const anchorRank = anchorEntry?.card?.rank;
-        if (!isFaceDownAnchor && rankKey(card.rank) === '10') { showToast('Cannot mix a 10 with a locked stack card.', 'rose'); return; }
-        if (anchorRank && rankKey(card.rank) !== rankKey(anchorRank)) { showToast(`Only ${anchorRank}s can be selected or deselected with this stack card.`, 'rose'); return; }
-        if (idx !== -1) selectedCards.splice(idx, 1);
-        else selectedCards.push({ source, card, stackIndex: normIdx });
-        if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) selectedCards.unshift(anchorEntry);
-        selectedCards = dedupeSelections(selectedCards);
-        playSound('card'); renderAll(); return;
-      }
-
-      // 6. Normal hand selection: toggle or select all matching ranks across hand + face-up stacks.
+      // 6. Normal hand selection
       if (idx !== -1) selectedCards.splice(idx, 1);
       else if (rankKey(card.rank) === '10') selectedCards = [{ source, card, stackIndex: normIdx }];
       else if (selectedCards.length && rankKey(selectedCards[0].card.rank) === rankKey(card.rank)) selectedCards.push({ source, card, stackIndex: normIdx });
@@ -974,7 +956,6 @@
     document.getElementById('lobby-bot-speed-select').addEventListener('change', (e) => { botSpeedMs = parseInt(e.target.value, 10) || 1200; document.getElementById('topbar-bot-speed-select').value = String(botSpeedMs); });
     document.getElementById('topbar-bot-speed-select').addEventListener('change', (e) => { botSpeedMs = parseInt(e.target.value, 10) || 1200; document.getElementById('lobby-bot-speed-select').value = String(botSpeedMs); scheduleBotIfNeeded(); });
     document.getElementById('sound-toggle-btn').addEventListener('click', () => { soundEnabled = !soundEnabled; document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇'; });
-    document.getElementById('clear-selection-btn').addEventListener('click', () => { selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; renderAll(); });
     document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
     document.getElementById('start-online-game-btn').addEventListener('click', () => commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers)));
     document.getElementById('next-round-btn').addEventListener('click', () => { const isReset = gameState.status === 'gameover'; commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers)); });
