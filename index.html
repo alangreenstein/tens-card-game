@@ -344,7 +344,6 @@
         <div class="flex flex-col items-center">
           <div class="text-[10px] uppercase tracking-wider font-semibold text-emerald-300/80 mb-1">Your 4 Stacks (Top Face-Up • Bottom Mystery — Blue Lock = Anchor)</div>
           <div id="my-stacks-area" class="flex items-center justify-center gap-2.5 sm:gap-4 flex-wrap"></div>
-          <div id="stack-error-msg" role="alert" aria-live="polite" class="hidden mt-1.5 px-3 py-1 rounded-full bg-rose-600/95 border border-rose-300/60 text-white text-xs font-bold shadow-md transition-opacity duration-200"></div>
         </div>
         <div class="w-full">
           <div class="text-[10px] uppercase tracking-wider font-semibold text-emerald-300/80 mb-1 text-center">Your Hand</div>
@@ -409,28 +408,6 @@
     };
 
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
-    let stackErrorTimer = null;
-
-    function clearStackError() {
-      if (stackErrorTimer) { clearTimeout(stackErrorTimer); stackErrorTimer = null; }
-      const el = document.getElementById('stack-error-msg');
-      if (!el) return;
-      el.textContent = '';
-      el.classList.add('hidden');
-    }
-
-    function showStackError(msg) {
-      const el = document.getElementById('stack-error-msg');
-      if (!el) { showToast(msg, 'rose'); return; }
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      if (stackErrorTimer) clearTimeout(stackErrorTimer);
-      stackErrorTimer = setTimeout(() => {
-        stackErrorTimer = null;
-        el.textContent = '';
-        el.classList.add('hidden');
-      }, 2000);
-    }
 
     function showToast(msg, color = 'emerald') {
       const container = document.getElementById('toast-container');
@@ -584,7 +561,7 @@
       }
       if (!playedCards.length) return;
       const playedRank = playedCards[0].rank;
-      if (playedRank === '10' && playedCards.length > 1) { showStackError('Only one 10 can be played at a time.'); return; }
+      if (playedRank === '10' && playedCards.length > 1) { showToast('Only one 10 can be played at a time.', 'rose'); return; }
 
       if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
       else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
@@ -624,7 +601,7 @@
         }
       }
 
-      selectedCards = []; lockedSelection = null; clearStackError();
+      selectedCards = []; lockedSelection = null;
       await commitGameState(state);
       if (mode === 'solo' && (voided || pickedUp)) showToast(state.lastAction, voided ? 'amber' : 'rose');
       scheduleBotIfNeeded();
@@ -860,24 +837,24 @@
 
       // 1. Clicking the locked stack anchor itself: never deselect
       if (isLockedCard(source, card.id, normIdx)) {
-        showStackError('Locked stack card must be played.');
+        showToast('Locked stack card must be played.', 'amber');
         return;
       }
 
       // 2. While a stack card is locked: block unrelated cards; allow toggling matching non-anchor cards
       if (lockedSelection) {
         if (lockedSelection.source === 'stackBottom') {
-          showStackError('Face-down stack card must be played alone.');
+          showToast('Face-down stack card must be played alone.', 'rose');
           return;
         }
         const anchorEntry = getLockedAnchorEntry(me);
         const anchorRank = rankKey(anchorEntry?.card?.rank);
         if (anchorRank === '10') {
-          showStackError('Locked 10 must be played alone.');
+          showToast('Locked 10 must be played alone.', 'rose');
           return;
         }
         if (source === 'stackBottom' || rankKey(card.rank) !== anchorRank) {
-          showStackError(`Only matching ${anchorRank}s can be selected or deselected with this stack card.`);
+          showToast(`Only matching ${anchorRank}s can be selected or deselected with this stack card.`, 'rose');
           return;
         }
         if (idx !== -1) selectedCards.splice(idx, 1);
@@ -886,7 +863,6 @@
           selectedCards.unshift(anchorEntry);
         }
         selectedCards = dedupeSelections(selectedCards);
-        clearStackError();
         playSound('card'); renderAll(); return;
       }
 
@@ -894,7 +870,6 @@
       if (source === 'stackBottom') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         selectedCards = [{ source, card, stackIndex: normIdx }];
-        clearStackError();
         playSound('card'); renderAll(); return;
       }
 
@@ -908,17 +883,15 @@
           const matches = collectMatchingCards(me, card.rank, source, card.id, normIdx);
           selectedCards = dedupeSelections([anchor, ...matches]);
         }
-        clearStackError();
         playSound('card'); renderAll(); return;
       }
 
       // 5. Post-flip hand-matching phase
       if (pendingHandMatchRank) {
-        if (rankKey(card.rank) !== rankKey(pendingHandMatchRank)) { showStackError(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`); return; }
+        if (rankKey(card.rank) !== rankKey(pendingHandMatchRank)) { showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose'); return; }
         if (idx !== -1) selectedCards.splice(idx, 1);
         else selectedCards.push({ source: 'hand', card, stackIndex: null });
         selectedCards = dedupeSelections(selectedCards);
-        clearStackError();
         playSound('card'); renderAll(); return;
       }
 
@@ -928,7 +901,6 @@
       else if (selectedCards.length && rankKey(selectedCards[0].card.rank) === rankKey(card.rank)) selectedCards.push({ source, card, stackIndex: normIdx });
       else selectedCards = collectMatchingCards(me, card.rank);
       selectedCards = dedupeSelections(selectedCards);
-      clearStackError();
       playSound('card'); renderAll();
     }
 
@@ -938,7 +910,7 @@
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
       gameState = dealNewRound(players, 1, players.length);
-      selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError();
+      selectedCards = []; lockedSelection = null; pendingHandMatchRank = null;
       renderAll(); scheduleBotIfNeeded();
     });
 
@@ -987,7 +959,7 @@
     document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
     document.getElementById('start-online-game-btn').addEventListener('click', () => commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers)));
     document.getElementById('next-round-btn').addEventListener('click', () => { const isReset = gameState.status === 'gameover'; commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers)); });
-    const leaveLobby = () => { if (botTimer) clearTimeout(botTimer); if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { if (botTimer) clearTimeout(botTimer); if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
