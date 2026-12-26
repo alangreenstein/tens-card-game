@@ -556,6 +556,7 @@
     let botRetryKey = null;
     let botRetryCount = 0;
     let botWatchdog = null;
+    let flipHoldSince = null;
 
     function clearBotTimer() {
       if (botTimer) { clearTimeout(botTimer); botTimer = null; }
@@ -567,10 +568,24 @@
 
     function armBotWatchdog() {
       stopBotWatchdog();
-      botWatchdog = setInterval(() => {
+      botWatchdog = setInterval(async () => {
         if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
         const current = gameState.players[gameState.turnIndex];
-        if (current?.isBot && !botTimer && !gameState.flipHold) {
+        if (!current?.isBot) return;
+
+        if (gameState.flipHold) {
+          if (gameState.flipHold.playerId !== current.id || (flipHoldSince && Date.now() - flipHoldSince > 5000)) {
+            console.warn('Clearing stale flipHold on bot turn:', gameState.round, current.name);
+            const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
+            flipHoldSince = null;
+            try { await commitGameState(nextState); } catch (_) { gameState = nextState; renderAll(); }
+          } else {
+            return;
+          }
+        }
+
+        if (!botTimer) {
           console.warn('Bot watchdog re-arming turn:', gameState.round, current.name);
           scheduleBotIfNeeded();
         }
@@ -583,6 +598,7 @@
     }
 
     function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length) {
+      flipHoldSince = null;
       const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks);
       let idx = 0;
@@ -602,6 +618,7 @@
 
     async function commitGameState(state) {
       gameState = state;
+      flipHoldSince = state?.flipHold ? (flipHoldSince || Date.now()) : null;
       renderAll();
       if (mode === 'online' && roomCode) {
         const { db, fsMod } = await loadFirebase();
@@ -659,6 +676,7 @@
         }
 
         state.flipHold = null;
+        flipHoldSince = null;
 
         if (totalPlayerCards(player) === 0) {
           const breakdown = state.players.map(p => { const pts = playerHandPoints(p); p.lastRoundPoints = pts; p.score = (p.score || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score }; }).sort((a, b) => a.totalPts - b.totalPts);
@@ -689,16 +707,17 @@
     function scheduleBotIfNeeded() {
       clearBotTimer();
       if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
-      if (gameState.flipHold) return;
       const botIdx = gameState.turnIndex, bot = gameState.players[botIdx];
       if (!bot?.isBot) return;
+      if (gameState.flipHold && gameState.flipHold.playerId !== bot.id) return;
 
       botTimer = setTimeout(async () => {
         botTimer = null;
         if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
-        if (gameState.turnIndex !== botIdx || gameState.flipHold) return;
+        if (gameState.turnIndex !== botIdx) return;
         const currentBot = gameState.players[botIdx];
         if (!currentBot?.isBot) return;
+        if (gameState.flipHold && gameState.flipHold.playerId !== currentBot.id) return;
 
         const stateKey = `${gameState.round}:${botIdx}:${totalPlayerCards(currentBot)}:${gameState.pile.length}`;
         try {
@@ -717,6 +736,8 @@
               return;
             }
             const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
+            flipHoldSince = null;
             nextState.turnIndex = (botIdx + 1) % nextState.players.length;
             await commitGameState(nextState);
             scheduleBotIfNeeded();
@@ -744,6 +765,7 @@
           if (gameState && gameState.status === 'playing') {
             const nextState = structuredClone(gameState);
             nextState.flipHold = null;
+            flipHoldSince = null;
             if (botRetryCount >= 2) {
               nextState.turnIndex = (botIdx + 1) % nextState.players.length;
               nextState.lastAction = `${currentBot.name} skipped after a turn error.`;
@@ -1060,7 +1082,7 @@
     document.getElementById('start-solo-btn').addEventListener('click', () => {
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
       const name = document.getElementById('player-name-input').value.trim() || 'You';
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
@@ -1120,14 +1142,14 @@
       if (!gameState) return;
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
       selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
       await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers));
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
-    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
