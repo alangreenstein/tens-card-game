@@ -557,7 +557,6 @@
       const playedCards = [];
       let playedFaceDownRank = null;
 
-      // Ensure locked stack anchor is always included when playing from solo UI
       const finalSources = [...sourceInfo];
       if (player.id === myId && lockedSelection) {
         const alreadyPresent = finalSources.some(
@@ -806,10 +805,10 @@
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          slot.appendChild(createCardEl(st.top, { selected: selectedCards.some(sc => sc.source === 'stackTop' && sc.card.id === st.top.id), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+          slot.appendChild(createCardEl(st.top, { selected: selectedCards.some(sc => sc.source === 'stackTop' && sc.card.id === st.top.id && sc.stackIndex === idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.top) {
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          slot.appendChild(createCardEl(st.top, { selected: selectedCards.some(sc => sc.source === 'stackTop' && sc.card.id === st.top.id), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+          slot.appendChild(createCardEl(st.top, { selected: selectedCards.some(sc => sc.source === 'stackTop' && sc.card.id === st.top.id && sc.stackIndex === idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const locked = isLockedCard('stackBottom', st.bottom.id, idx);
           slot.appendChild(createCardBackEl({ label: 'Flip', locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
@@ -847,23 +846,52 @@
       } else summaryModal.classList.add('hidden');
     }
 
-    function collectMatchingHandCards(me, rank) {
-      return me.hand
-        .filter(c => c.rank === rank)
-        .map(c => ({ source: 'hand', card: c, stackIndex: null }));
+    function collectMatchingCards(me, rank, excludeSource = null, excludeCardId = null, excludeStackIndex = null) {
+      const matches = [];
+      me.hand.forEach(c => {
+        if (c.rank === rank) matches.push({ source: 'hand', card: c, stackIndex: null });
+      });
+      me.stacks.forEach((st, i) => {
+        if (!st?.top || st.top.rank !== rank) return;
+        const isExcluded =
+          excludeSource === 'stackTop' &&
+          st.top.id === excludeCardId &&
+          excludeStackIndex === i;
+        if (!isExcluded) {
+          matches.push({ source: 'stackTop', card: st.top, stackIndex: i });
+        }
+      });
+      return matches;
+    }
+
+    function getLockedAnchorEntry(me) {
+      if (!lockedSelection) return null;
+      const existing = selectedCards.find(
+        sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex)
+      );
+      if (existing) return existing;
+      const st = me.stacks[lockedSelection.stackIndex];
+      if (!st) return null;
+      if (lockedSelection.source === 'stackTop' && st.top?.id === lockedSelection.cardId) {
+        return { source: 'stackTop', card: st.top, stackIndex: lockedSelection.stackIndex };
+      }
+      if (lockedSelection.source === 'stackBottom' && st.bottom?.id === lockedSelection.cardId) {
+        return { source: 'stackBottom', card: st.bottom, stackIndex: lockedSelection.stackIndex };
+      }
+      return null;
     }
 
     function toggleSelectCard(source, card, stackIndex = null) {
       const me = gameState.players[gameState.players.findIndex(p => p.id === myId)];
-      const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && sc.stackIndex === stackIndex);
+      const idx = selectedCards.findIndex(
+        sc => sc.source === source && sc.card.id === card.id && sc.stackIndex === stackIndex
+      );
 
-      // Clicking the locked stack card itself: never deselect it
       if (isLockedCard(source, card.id, stackIndex)) {
         showToast('Locked stack card cannot be deselected. Click Clear to reset.', 'amber');
         return;
       }
 
-      // Face-down stack card: lock it immediately, do NOT auto-select hand cards
       if (source === 'stackBottom') {
         lockedSelection = { source, cardId: card.id, stackIndex };
         selectedCards = [{ source, card, stackIndex }];
@@ -872,61 +900,49 @@
         return;
       }
 
-      // Face-up stack top card: lock it AND select matching-rank cards in hand
       if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex };
+        const anchor = { source, card, stackIndex };
         if (card.rank === '10') {
-          selectedCards = [{ source, card, stackIndex }];
+          selectedCards = [anchor];
         } else {
-          selectedCards = [
-            { source, card, stackIndex },
-            ...collectMatchingHandCards(me, card.rank)
-          ];
+          const matches = collectMatchingCards(me, card.rank, source, card.id, stackIndex);
+          selectedCards = [anchor, ...matches];
         }
         playSound('card');
         renderAll();
         return;
       }
 
-      // Post-flip hand-matching phase: only equal-rank hand cards can be toggled
       if (pendingHandMatchRank) {
         if (card.rank !== pendingHandMatchRank) {
           showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose');
           return;
         }
-        if (idx !== -1) {
-          selectedCards.splice(idx, 1);
-        } else {
-          selectedCards.push({ source: 'hand', card, stackIndex: null });
-        }
+        if (idx !== -1) selectedCards.splice(idx, 1);
+        else selectedCards.push({ source: 'hand', card, stackIndex: null });
         playSound('card');
         renderAll();
         return;
       }
 
-      // When a stack card is locked: only allow toggling equal-rank cards in hand
       if (lockedSelection) {
-        const anchorEntry = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
+        const anchorEntry = getLockedAnchorEntry(me);
         const isFaceDownAnchor = lockedSelection.source === 'stackBottom';
+        const anchorRank = anchorEntry?.card?.rank;
 
         if (!isFaceDownAnchor && card.rank === '10') {
           showToast('Cannot mix a 10 with a locked stack card.', 'rose');
           return;
         }
-
-        const anchorRank = anchorEntry?.card?.rank;
-        if (!isFaceDownAnchor && anchorRank && card.rank !== anchorRank) {
-          showToast(`Only ${anchorRank}s from your hand can be toggled with this stack card.`, 'rose');
+        if (anchorRank && card.rank !== anchorRank) {
+          showToast(`Only ${anchorRank}s can be selected or deselected with this stack card.`, 'rose');
           return;
         }
 
-        if (idx !== -1) {
-          selectedCards.splice(idx, 1);
-        } else {
-          selectedCards.push({ source: 'hand', card, stackIndex: null });
-        }
+        if (idx !== -1) selectedCards.splice(idx, 1);
+        else selectedCards.push({ source, card, stackIndex });
 
-        // Keep locked stack anchor in selectedCards
         if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
           selectedCards.unshift(anchorEntry);
         }
@@ -935,7 +951,6 @@
         return;
       }
 
-      // Normal hand selection
       if (idx !== -1) {
         selectedCards.splice(idx, 1);
       } else if (card.rank === '10') {
@@ -943,7 +958,7 @@
       } else if (selectedCards.length && selectedCards[0].card.rank === card.rank) {
         selectedCards.push({ source, card, stackIndex });
       } else {
-        selectedCards = collectMatchingHandCards(me, card.rank);
+        selectedCards = collectMatchingCards(me, card.rank);
       }
       playSound('card');
       renderAll();
