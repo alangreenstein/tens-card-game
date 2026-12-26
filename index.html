@@ -408,6 +408,7 @@
       appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
     };
 
+    const STACK_ERROR_DURATION_MS = 2000;
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
 
@@ -429,7 +430,7 @@
         stackErrorTimer = null;
         el.textContent = '';
         el.classList.add('hidden');
-      }, 2000);
+      }, STACK_ERROR_DURATION_MS);
     }
 
     function showToast(msg, color = 'emerald') {
