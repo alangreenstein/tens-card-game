@@ -562,7 +562,10 @@
       }
       if (!playedCards.length) return;
       const playedRank = playedCards[0].rank;
-      if (playedRank === '10' && playedCards.length > 1) { showToast('Only one 10 can be played at a time.', 'rose'); return; }
+      if (playedRank === '10' && playedCards.length > 1 && !lockedSelection) {
+        showToast('Only one 10 can be played at a time.', 'rose');
+        return;
+      }
 
       if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
       else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
@@ -676,7 +679,7 @@
 
     function createCardBackEl(opts = {}) {
       const el = document.createElement('div');
-      el.className = `playing-card card-back ${opts.locked ? 'locked-card' : ''} ${opts.disabled ? 'disabled-card' : ''}`;
+      el.className = `playing-card card-back ${opts.locked ? 'locked-card' : (opts.selected ? 'selected' : '')} ${opts.disabled ? 'disabled-card' : ''}`;
       if (opts.label) { const s = document.createElement('span'); s.className = 'absolute inset-0 flex items-center justify-center text-[10px] font-black uppercase tracking-wider text-amber-300 z-10'; s.textContent = opts.label; el.appendChild(s); }
       if (opts.locked) {
         const badge = document.createElement('span');
@@ -757,7 +760,7 @@
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const locked = isLockedCard('stackBottom', st.bottom.id, idx);
-          slot.appendChild(createCardBackEl({ label: 'Flip', locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
+          slot.appendChild(createCardBackEl({ label: 'Flip', selected: isSelectedCard('stackBottom', st.bottom.id, idx), locked, disabled: !isMyTurn, onClick: () => isMyTurn && toggleSelectCard('stackBottom', st.bottom, idx) }));
         } else slot.innerHTML = `<span class="text-[10px] text-emerald-500/70">Empty</span>`;
         stacksArea.appendChild(slot);
       });
@@ -827,18 +830,54 @@
       const normIdx = stackIndex ?? null;
       const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx);
 
+      // 1. Locked anchor card cannot be deselected except via Clear.
       if (isLockedCard(source, card.id, normIdx)) {
-        showToast('Locked stack card cannot be deselected. Click Clear to reset.', 'amber');
+        showToast('Locked stack card must be played. Click Clear to reset.', 'amber');
         return;
       }
 
+      // 2. Face-down stack card: lock it as anchor and also select any matching cards in hand & other face-up stacks.
       if (source === 'stackBottom') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        selectedCards = [{ source, card, stackIndex: normIdx }];
+        const anchor = { source, card, stackIndex: normIdx };
+        const matches = rankKey(card.rank) === '10'
+          ? []
+          : collectMatchingCards(me, card.rank);
+        selectedCards = dedupeSelections([anchor, ...matches]);
+        if (matches.length) {
+          showToast(`Locked mystery card + selected ${matches.length} matching ${card.rank}(s).`, 'amber');
+        }
         playSound('card'); renderAll(); return;
       }
 
+      // 3. Face-up stack card:
+      //    - If already selected (and not the locked anchor), allow deselecting/re-selecting it when a lock is active.
+      //    - Otherwise lock it as anchor and select matching cards in hand & other face-up stacks.
       if (source === 'stackTop') {
+        if (lockedSelection) {
+          const anchorEntry = getLockedAnchorEntry(me);
+          const anchorRank = anchorEntry?.card?.rank;
+          if (lockedSelection.source === 'stackBottom') {
+            showToast('Mystery card is locked. Click Clear to switch cards.', 'rose');
+            return;
+          }
+          if (rankKey(card.rank) === '10') {
+            showToast('Cannot mix a 10 with a locked stack card.', 'rose');
+            return;
+          }
+          if (anchorRank && rankKey(card.rank) !== rankKey(anchorRank)) {
+            showToast(`Only ${anchorRank}s can be selected or deselected with this locked stack card.`, 'rose');
+            return;
+          }
+          if (idx !== -1) selectedCards.splice(idx, 1);
+          else selectedCards.push({ source, card, stackIndex: normIdx });
+          if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
+            selectedCards.unshift(anchorEntry);
+          }
+          selectedCards = dedupeSelections(selectedCards);
+          playSound('card'); renderAll(); return;
+        }
+
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         const anchor = { source, card, stackIndex: normIdx };
         if (rankKey(card.rank) === '10') {
@@ -851,6 +890,7 @@
         playSound('card'); renderAll(); return;
       }
 
+      // 4. Hand card after flipping a face-down stack card.
       if (pendingHandMatchRank) {
         if (rankKey(card.rank) !== rankKey(pendingHandMatchRank)) { showToast(`Only ${pendingHandMatchRank}s from your hand can be selected right now.`, 'rose'); return; }
         if (idx !== -1) selectedCards.splice(idx, 1);
@@ -859,6 +899,7 @@
         playSound('card'); renderAll(); return;
       }
 
+      // 5. Hand card while a stack card is locked.
       if (lockedSelection) {
         const anchorEntry = getLockedAnchorEntry(me);
         const isFaceDownAnchor = lockedSelection.source === 'stackBottom';
@@ -872,6 +913,7 @@
         playSound('card'); renderAll(); return;
       }
 
+      // 6. Normal hand selection: toggle or select all matching ranks across hand + face-up stacks.
       if (idx !== -1) selectedCards.splice(idx, 1);
       else if (rankKey(card.rank) === '10') selectedCards = [{ source, card, stackIndex: normIdx }];
       else if (selectedCards.length && rankKey(selectedCards[0].card.rank) === rankKey(card.rank)) selectedCards.push({ source, card, stackIndex: normIdx });
