@@ -351,8 +351,8 @@
 
       <div class="shrink-0 w-full bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span id="my-player-name" class="text-sm sm:text-base font-bold text-white">You</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
             <span id="my-score-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-xs sm:text-sm font-bold text-amber-300">0 pts</span>
             <span id="my-cards-count" class="text-xs sm:text-sm text-emerald-300">19 cards left</span>
           </div>
@@ -638,7 +638,7 @@
       return gameState.players.find(p => p.id === myId) || gameState.players.find(p => !p.isBot) || gameState.players[0];
     }
 
-    function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length) {
+    function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null) {
       flipHoldSince = null;
       const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks);
@@ -648,12 +648,21 @@
         const stacks = [0, 1, 2, 3].map(s => ({ bottom: dealt[s * 2] || null, top: dealt[s * 2 + 1] || null }));
         return { ...p, hand: sortHand(dealt.slice(8, 19).filter(Boolean)), stacks, lastRoundPoints: 0 };
       });
-      const startIndex = Math.floor(Math.random() * players.length);
+
+      let startIndex = Math.floor(Math.random() * players.length);
+      if (roundNum > 1 && starterPlayerId) {
+        const winnerIdx = players.findIndex(p => p.id === starterPlayerId);
+        if (winnerIdx !== -1) startIndex = winnerIdx;
+      }
+
       return {
         status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex,
         flipHold: null,
         pile: [], lastPlayedRank: null, sameCardCount: 0,
-        lastAction: `${players[startIndex].name} starts Round ${roundNum}!`, roundSummary: null, gameWinner: null
+        lastAction: roundNum > 1
+          ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!`
+          : `${players[startIndex].name} starts Round ${roundNum}!`,
+        roundSummary: null, gameWinner: null
       };
     }
 
@@ -741,7 +750,7 @@
           const champion = gameEnded ? breakdown[0].name : null;
           const nameInputBlank = !document.getElementById('player-name-input').value.trim();
           state.status = gameEnded ? 'gameover' : 'roundover';
-          state.roundSummary = { winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, breakdown, gameEnded, champion, championIsBlankYou: champion === 'You' && nameInputBlank };
+          state.roundSummary = { winnerId: player.id, winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, breakdown, gameEnded, champion, championIsBlankYou: champion === 'You' && nameInputBlank };
           pendingHandMatchRank = null;
         } else if (!goAgain) {
           state.turnIndex = (state.turnIndex + 1) % state.players.length;
@@ -895,6 +904,7 @@
       const holdOwner = hold ? gameState.players.find(p => p.id === hold.playerId) : null;
       const isHoldBlockedForMe = Boolean(hold && hold.playerId !== me.id);
       const isMyTurn = gameState.turnIndex === myIndex && gameState.status === 'playing' && !isHoldBlockedForMe;
+      const turnPlayer = gameState.players[gameState.turnIndex];
 
       if (hold && hold.playerId === me.id && !lockedSelection) {
         const flippedSlot = me.stacks?.[hold.stackIndex];
@@ -908,9 +918,13 @@
 
       document.getElementById('topbar-room-code').textContent = mode === 'online' ? roomCode : 'SOLO';
       document.getElementById('topbar-round').textContent = gameState.round;
-      document.getElementById('topbar-turn').textContent = hold
+      const turnEl = document.getElementById('topbar-turn');
+      turnEl.textContent = hold
         ? (hold.playerId === me.id ? `Select matching ${hold.rank}s` : `${holdOwner?.name || 'Player'} selecting...`)
-        : (isMyTurn ? 'Your Turn!' : (gameState.players[gameState.turnIndex]?.name || '—'));
+        : (isMyTurn ? 'YOUR TURN' : (turnPlayer?.name || '—'));
+      turnEl.className = isMyTurn
+        ? 'text-sm sm:text-base font-black text-emerald-950 bg-amber-400 px-2 py-0.5 rounded-md truncate max-w-[160px] sm:max-w-[220px]'
+        : 'text-sm sm:text-base font-bold text-amber-300 truncate max-w-[160px] sm:max-w-[220px]';
       const botWrap = document.getElementById('topbar-bot-speed-wrap');
       botWrap.classList.toggle('hidden', mode !== 'solo'); botWrap.classList.toggle('flex', mode === 'solo');
       const topCard = gameState.pile.length ? gameState.pile[gameState.pile.length - 1] : null;
@@ -940,9 +954,25 @@
         if (p.id === me.id) return;
         const active = idx === gameState.turnIndex && gameState.status === 'playing';
         const holding = hold?.playerId === p.id;
-        oppArea.insertAdjacentHTML('beforeend', `<div class="px-3.5 py-2 rounded-2xl border flex items-center gap-2.5 ${active ? 'bg-amber-500/20 border-amber-400' : 'bg-emerald-950/70 border-emerald-700/50'}"><div class="w-8 h-8 rounded-full bg-emerald-800 flex items-center justify-center text-sm font-bold">${p.isBot ? '🤖' : p.name[0].toUpperCase()}</div><div><div class="text-sm sm:text-base font-bold leading-tight">${p.name}${holding ? ' • Selecting' : ''}</div><div class="text-xs sm:text-sm text-emerald-300 leading-tight">${totalPlayerCards(p)} cards • ${p.score || 0} pts</div></div></div>`);
+        oppArea.insertAdjacentHTML(
+          'beforeend',
+          `<div class="px-3.5 py-2 rounded-2xl border flex items-center gap-2.5 ${active ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/60' : 'bg-emerald-950/70 border-emerald-700/50'}">
+            <div class="w-8 h-8 rounded-full bg-emerald-800 flex items-center justify-center text-sm font-bold">${p.isBot ? '🤖' : p.name[0].toUpperCase()}</div>
+            <div>
+              <div class="text-sm sm:text-base font-bold leading-tight flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Turn</span>' : ''}
+                ${holding ? '<span class="text-xs text-sky-300">• Selecting</span>' : ''}
+              </div>
+              <div class="text-xs sm:text-sm text-emerald-300 leading-tight">${totalPlayerCards(p)} cards • ${p.score || 0} pts</div>
+            </div>
+          </div>`
+        );
       });
-      document.getElementById('my-player-name').textContent = me.name;
+      const myTurnBadge = isMyTurn
+        ? '<span class="px-2 py-0.5 rounded-md bg-amber-400 text-emerald-950 text-xs font-black uppercase">Your Turn</span>'
+        : `<span class="text-xs text-emerald-300">Turn: ${turnPlayer?.name || '—'}</span>`;
+      document.getElementById('my-player-name').innerHTML = `${me.name} ${myTurnBadge}`;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
 
@@ -1203,7 +1233,8 @@
       botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
       selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
-      await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers));
+      const starterId = isReset ? null : (gameState.roundSummary?.winnerId || null);
+      await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers, starterId));
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
