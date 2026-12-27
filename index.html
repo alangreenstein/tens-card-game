@@ -465,7 +465,7 @@
             <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
             <span id="my-score-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-xs sm:text-sm font-bold text-amber-300">0 pts</span>
             <span id="my-cards-count" class="text-xs sm:text-sm text-emerald-300">19 cards left</span>
-            <span id="my-hand-points" class="px-2.5 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-600/50 text-xs sm:text-sm font-semibold text-emerald-100">points in your hand: 0</span>
+            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 points in your hand</span>
           </div>
         </div>
         <div class="flex flex-col items-center">
@@ -1169,7 +1169,7 @@
       document.getElementById('my-player-name').innerHTML = `${me.name} ${myTurnBadge}`;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
-      document.getElementById('my-hand-points').textContent = `points in your hand: ${playerHandPoints(me)}`;
+      document.getElementById('my-hand-points').textContent = `${playerHandPoints(me)} points in your hand`;
 
       const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
       const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
