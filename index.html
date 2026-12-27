@@ -1283,10 +1283,22 @@
       if (gameState.status === 'roundover' || gameState.status === 'gameover') {
         summaryModal.classList.remove('hidden');
         const sum = gameState.roundSummary, lc = sum.lastCardPlayed;
+        const badgeEl = document.getElementById('round-summary-badge');
+        const subtitleEl = document.getElementById('round-summary-subtitle');
+        const nextBtn = document.getElementById('next-round-btn');
         document.getElementById('round-summary-last-card').textContent = lc ? `${lc.rank}${lc.suit}` : '—';
         const championLabel = sum.champion;
+        if (sum.gameEnded) {
+          badgeEl.textContent = 'Game Over';
+          subtitleEl.textContent = `${sum.winnerName} went out, reaching the 250-point limit. Lowest total score wins!`;
+          nextBtn.textContent = 'Game Over — Play Again';
+        } else {
+          badgeEl.textContent = 'Round Complete';
+          subtitleEl.textContent = `${sum.winnerName} emptied all cards.`;
+          nextBtn.textContent = 'Start Next Round';
+        }
         document.getElementById('round-summary-title').textContent = sum.gameEnded
-          ? (championLabel === me.name ? '🏆 You Win!' : `🏆 ${championLabel} Wins!`)
+          ? (championLabel === me.name ? 'Game Over — You Win!' : `Game Over — ${championLabel} Wins!`)
           : `${sum.winnerName} Went Out!`;
         document.getElementById('round-summary-scores').innerHTML = sum.breakdown.map((b, i) => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><div><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-xs text-emerald-300">${b.roundPts === 0 ? 'Went out (0 pts)' : `${b.roundPts} pts in hand`}</span></div><strong class="text-amber-300">${b.totalPts} pts</strong></div>`).join('');
       } else summaryModal.classList.add('hidden');
