@@ -429,34 +429,36 @@
         <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
 
         <div class="flex-1 min-w-0 flex flex-col items-center justify-center relative">
-          <div class="flex items-center justify-center gap-4 sm:gap-6 md:gap-8 max-w-full">
-            <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
-              <span class="text-xs font-bold text-emerald-300">Decks</span>
-              <span id="table-decks-count" class="text-xl font-black text-white">1</span>
-              <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">Target<br/>250 pts</span>
-            </div>
-
-            <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-44 h-52 sm:w-56 sm:h-64 rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-3">
-              <div id="center-pile-cards" class="relative flex items-center justify-center flex-1"></div>
-              <div id="center-pile-badge" class="mt-2 px-3 py-1 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-xs sm:text-sm font-bold text-amber-300">0 cards • 0 pts</div>
-            </div>
-
-            <div id="pile-value-counter" class="flex flex-col items-center justify-center w-28 sm:w-36 h-36 sm:h-40 rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-emerald-900/95 to-emerald-950/95 px-3 py-3 text-center shadow-2xl shrink-0 transition-all duration-300">
-              <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-amber-300 leading-tight">Same Card</span>
-              <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-emerald-300/70 font-semibold mb-1">Played</span>
-              <div id="pile-value-rank-badge" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400/80 flex items-center justify-center shadow-inner my-1">
-                <span id="pile-value-rank" class="text-2xl sm:text-4xl font-black text-white tracking-tight drop-shadow">—</span>
+          <div class="flex flex-col items-center">
+            <div class="flex items-center justify-center gap-4 sm:gap-6 md:gap-8 max-w-full">
+              <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
+                <span class="text-xs font-bold text-emerald-300">Decks</span>
+                <span id="table-decks-count" class="text-xl font-black text-white">1</span>
+                <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">Target<br/>250 pts</span>
               </div>
-              <span id="pile-value-count" class="text-sm sm:text-base font-black text-amber-400 drop-shadow-sm mt-1 leading-none">0 played</span>
-            </div>
 
-            <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-amber-400/35 bg-emerald-950/35 text-center p-1.5">
-              <span class="text-xs font-bold text-amber-300">Same</span>
-              <span id="table-streak-count" class="text-xl font-black text-white">0/4</span>
-              <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">4 voids<br/>the pile</span>
+              <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-44 h-52 sm:w-56 sm:h-64 rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-3">
+                <div id="center-pile-cards" class="relative flex items-center justify-center flex-1"></div>
+                <div id="center-pile-badge" class="mt-2 px-3 py-1 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-xs sm:text-sm font-bold text-amber-300">0 cards • 0 pts</div>
+              </div>
+
+              <div id="pile-value-counter" class="flex flex-col items-center justify-center w-28 sm:w-36 h-36 sm:h-40 rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-emerald-900/95 to-emerald-950/95 px-3 py-3 text-center shadow-2xl shrink-0 transition-all duration-300">
+                <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-amber-300 leading-tight">Same Card</span>
+                <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-emerald-300/70 font-semibold mb-1">Played</span>
+                <div id="pile-value-rank-badge" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400/80 flex items-center justify-center shadow-inner my-1">
+                  <span id="pile-value-rank" class="text-2xl sm:text-4xl font-black text-white tracking-tight drop-shadow">—</span>
+                </div>
+                <span id="pile-value-count" class="text-sm sm:text-base font-black text-amber-400 drop-shadow-sm mt-1 leading-none">0 played</span>
+              </div>
+
+              <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-amber-400/35 bg-emerald-950/35 text-center p-1.5">
+                <span class="text-xs font-bold text-amber-300">Same</span>
+                <span id="table-streak-count" class="text-xl font-black text-white">0/4</span>
+                <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">4 voids<br/>the pile</span>
+              </div>
             </div>
+            <div id="turn-banner" class="mt-2.5 px-4 py-1 rounded-full bg-emerald-950/75 border border-emerald-600/50 text-sm sm:text-base font-semibold text-emerald-100 text-center">Waiting for move...</div>
           </div>
-          <div id="turn-banner" class="mt-2.5 px-4 py-1 rounded-full bg-emerald-950/75 border border-emerald-600/50 text-sm sm:text-base font-semibold text-emerald-100">Waiting for move...</div>
         </div>
 
         <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
