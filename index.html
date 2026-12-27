@@ -658,8 +658,8 @@
     const RANK_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13 };
     const POINT_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 20, J: 10, Q: 10, K: 10 };
     const decksNeeded = (n) => (n <= 2 ? 1 : n <= 5 ? 2 : n <= 8 ? 3 : 4);
-    const pilePoints = (pile) => pile.reduce((s, c) => s + POINT_VALUE[c.rank], 0);
-    const rankKey = (r) => String(r ?? '').trim();
+    const pilePoints = (pile) => pile.reduce((s, c) => s + (POINT_VALUE[rankKey(c.rank)] ?? 0), 0);
+    const rankKey = (r) => String(r ?? '').trim().toUpperCase();
     const generateRoomCode = () => {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
@@ -673,16 +673,16 @@
       for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
       return deck;
     }
-    const sortHand = (hand) => [...hand].sort((a, b) => (a.rank === '10') - (b.rank === '10') || (RANK_VALUE[a.rank] - RANK_VALUE[b.rank]) || a.suit.localeCompare(b.suit));
+    const sortHand = (hand) => [...hand].sort((a, b) => (rankKey(a.rank) === '10') - (rankKey(b.rank) === '10') || ((RANK_VALUE[rankKey(a.rank)] ?? 0) - (RANK_VALUE[rankKey(b.rank)] ?? 0)) || a.suit.localeCompare(b.suit));
     function getConsecutiveTopCount(pile) {
       if (!pile?.length) return 0;
-      const topRank = pile[pile.length - 1].rank;
+      const topRank = rankKey(pile[pile.length - 1].rank);
       let count = 0;
-      for (let i = pile.length - 1; i >= 0 && pile[i].rank === topRank; i--) count++;
+      for (let i = pile.length - 1; i >= 0 && rankKey(pile[i].rank) === topRank; i--) count++;
       return count;
     }
     const totalPlayerCards = (p) => p.hand.length + p.stacks.reduce((s, st) => s + (st.top ? 1 : 0) + (st.bottom ? 1 : 0), 0);
-    const playerHandPoints = (p) => p.hand.reduce((s, c) => s + POINT_VALUE[c.rank], 0) + p.stacks.reduce((s, st) => s + (st.top ? POINT_VALUE[st.top.rank] : 0) + (st.bottom ? POINT_VALUE[st.bottom.rank] : 0), 0);
+    const playerHandPoints = (p) => p.hand.reduce((s, c) => s + (POINT_VALUE[rankKey(c.rank)] ?? 0), 0) + p.stacks.reduce((s, st) => s + (st.top ? (POINT_VALUE[rankKey(st.top.rank)] ?? 0) : 0) + (st.bottom ? (POINT_VALUE[rankKey(st.bottom.rank)] ?? 0) : 0), 0);
 
     let mode = 'solo', myId = 'local-player', roomCode = null, gameState = null, selectedCards = [], lockedSelection = null, pendingHandMatchRank = null, botTimer = null, botSpeedMs = 1200;
     let isExecutingTurn = false;
@@ -778,15 +778,23 @@
         if (!player) return;
         const playedCards = [];
 
-        const finalSources = [...sourceInfo];
+        const rawSources = [...sourceInfo];
         if (!player.isBot && lockedSelection) {
-          const alreadyPresent = finalSources.some(
+          const alreadyPresent = rawSources.some(
             s => s.source === lockedSelection.source && s.cardId === lockedSelection.cardId && (s.stackIndex ?? null) === (lockedSelection.stackIndex ?? null)
           );
           if (!alreadyPresent) {
-            finalSources.unshift({ source: lockedSelection.source, cardId: lockedSelection.cardId, stackIndex: lockedSelection.stackIndex ?? null });
+            rawSources.unshift({ source: lockedSelection.source, cardId: lockedSelection.cardId, stackIndex: lockedSelection.stackIndex ?? null });
           }
         }
+
+        const seenSources = new Set();
+        const finalSources = rawSources.filter((s) => {
+          const key = `${s.source}:${s.cardId}:${s.stackIndex ?? ''}`;
+          if (seenSources.has(key)) return false;
+          seenSources.add(key);
+          return true;
+        });
 
         for (const item of finalSources) {
           if (item.source === 'hand') { const i = player.hand.findIndex(c => c.id === item.cardId); if (i !== -1) playedCards.push(player.hand.splice(i, 1)[0]); }
@@ -797,12 +805,16 @@
           }
         }
         if (!playedCards.length) return;
-        const playedRank = playedCards[0].rank;
+        const playedRank = rankKey(playedCards[0].rank);
         if (playedRank === '10' && playedCards.length > 1) { showStackError('Only one 10 can be played at a time.'); return; }
 
-        const pileRankCount = state.pile.filter(c => c.rank === playedRank).length;
+        const pileRankCount = state.pile.filter(c => rankKey(c.rank) === playedRank).length;
         const totalRankCount = pileRankCount + playedCards.length;
-        const prevTopRank = state.pile.length ? state.pile[state.pile.length - 1].rank : null;
+        const prevTopRank = state.pile.length ? rankKey(state.pile[state.pile.length - 1].rank) : null;
+        const playedVal = RANK_VALUE[playedRank] ?? 0;
+        const prevTopVal = prevTopRank ? (RANK_VALUE[prevTopRank] ?? 0) : 0;
+        const isHigherThanPile = Boolean(prevTopRank) && playedVal > prevTopVal;
+
         let goAgain = false, voided = false, pickedUp = false;
 
         if (playedRank === '10') {
@@ -815,13 +827,7 @@
           voided = true; goAgain = true;
           state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
           playSound('void');
-        } else if (!prevTopRank || RANK_VALUE[playedRank] <= RANK_VALUE[prevTopRank]) {
-          state.pile.push(...playedCards);
-          if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
-          else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
-          state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
-          playSound('card');
-        } else {
+        } else if (isHigherThanPile) {
           const takenPts = pilePoints(state.pile);
           player.hand = sortHand([...player.hand, ...state.pile]);
           state.pile = [...playedCards];
@@ -830,6 +836,12 @@
           pickedUp = true;
           state.lastAction = `${player.name} took pile (+${takenPts} pts).`;
           playSound('pickup');
+        } else {
+          state.pile.push(...playedCards);
+          if (rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
+          else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
+          state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
+          playSound('card');
         }
 
         state.flipHold = null;
@@ -879,12 +891,12 @@
         const stateKey = `${gameState.round}:${botIdx}:${totalPlayerCards(currentBot)}:${gameState.pile.length}`;
         try {
           const groups = {};
-          const addGroup = (source, card, stackIndex) => { if (card) (groups[card.rank] ||= []).push({ source, card, stackIndex }); };
+          const addGroup = (source, card, stackIndex) => { if (card) (groups[rankKey(card.rank)] ||= []).push({ source, card, stackIndex }); };
           currentBot.hand.forEach(c => addGroup('hand', c, null));
           currentBot.stacks.forEach((s, i) => { if (s.top) addGroup('stackTop', s.top, i); });
 
           const ranks = Object.keys(groups);
-          const topRank = gameState.pile.length ? gameState.pile[gameState.pile.length - 1].rank : null;
+          const topRank = gameState.pile.length ? rankKey(gameState.pile[gameState.pile.length - 1].rank) : null;
           if (!ranks.length) {
             const mIdx = currentBot.stacks.findIndex(s => !s.top && s.bottom);
             if (mIdx !== -1) {
