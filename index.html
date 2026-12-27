@@ -112,7 +112,6 @@
     .card-suit-red { color: #dc2626; }
     .card-suit-black { color: #0f172a; }
 
-    /* Compact mini stacks for opponents (positioned along far-left and far-right rails) */
     .side-stack-rail {
       display: none;
     }
@@ -658,8 +657,8 @@
     const RANK_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13 };
     const POINT_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 20, J: 10, Q: 10, K: 10 };
     const decksNeeded = (n) => (n <= 2 ? 1 : n <= 5 ? 2 : n <= 8 ? 3 : 4);
-    const pilePoints = (pile) => pile.reduce((s, c) => s + (POINT_VALUE[rankKey(c.rank)] ?? 0), 0);
     const rankKey = (r) => String(r ?? '').trim().toUpperCase();
+    const pilePoints = (pile) => pile.reduce((s, c) => s + (POINT_VALUE[rankKey(c.rank)] ?? 0), 0);
     const generateRoomCode = () => {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
@@ -822,12 +821,8 @@
           voided = true; goAgain = true;
           state.lastAction = `${player.name} played a 10 — VOIDED!`;
           playSound('void');
-        } else if (totalRankCount >= 4) {
-          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
-          voided = true; goAgain = true;
-          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
-          playSound('void');
         } else if (isHigherThanPile) {
+          // Higher rank than the pile always takes the pile
           const takenPts = pilePoints(state.pile);
           player.hand = sortHand([...player.hand, ...state.pile]);
           state.pile = [...playedCards];
@@ -836,6 +831,11 @@
           pickedUp = true;
           state.lastAction = `${player.name} took pile (+${takenPts} pts).`;
           playSound('pickup');
+        } else if (totalRankCount >= 4) {
+          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
+          voided = true; goAgain = true;
+          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
+          playSound('void');
         } else {
           state.pile.push(...playedCards);
           if (rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
@@ -866,7 +866,7 @@
         selectedCards = []; lockedSelection = null; clearStackError();
         botRetryKey = null; botRetryCount = 0;
         await commitGameState(state);
-        if (mode === 'solo' && (voided || pickedUp)) showToast(state.lastAction, voided ? 'amber' : 'rose');
+        if (voided || pickedUp) showToast(state.lastAction, voided ? 'amber' : 'rose');
       } finally {
         isExecutingTurn = false;
         scheduleBotIfNeeded();
