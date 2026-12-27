@@ -693,6 +693,7 @@
         if (playedRank === '10' && playedCards.length > 1) { showStackError('Only one 10 can be played at a time.'); return; }
 
         const pileRankCount = state.pile.filter(c => c.rank === playedRank).length;
+        const totalRankCount = pileRankCount + playedCards.length;
         const prevTopRank = state.pile.length ? state.pile[state.pile.length - 1].rank : null;
         let goAgain = false, voided = false, pickedUp = false;
 
@@ -701,24 +702,17 @@
           voided = true; goAgain = true;
           state.lastAction = `${player.name} played a 10 — VOIDED!`;
           playSound('void');
+        } else if (totalRankCount >= 4) {
+          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
+          voided = true; goAgain = true;
+          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
+          playSound('void');
         } else if (!prevTopRank || RANK_VALUE[playedRank] <= RANK_VALUE[prevTopRank]) {
           state.pile.push(...playedCards);
           if (state.lastPlayedRank === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
           else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
-          if (getConsecutiveTopCount(state.pile) >= 4 || pileRankCount + playedCards.length >= 4) {
-            state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
-            voided = true; goAgain = true;
-            state.lastAction = `${player.name} voided with 4× ${playedRank}!`;
-            playSound('void');
-          } else {
-            state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
-            playSound('card');
-          }
-        } else if (pileRankCount + playedCards.length >= 4) {
-          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
-          voided = true; goAgain = true;
-          state.lastAction = `${player.name} voided with 4× ${playedRank}!`;
-          playSound('void');
+          state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
+          playSound('card');
         } else {
           const takenPts = pilePoints(state.pile);
           player.hand = sortHand([...player.hand, ...state.pile]);
