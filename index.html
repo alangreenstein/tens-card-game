@@ -246,7 +246,7 @@
 
   <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[92vw]"></div>
 
-  <header id="game-topbar" class="hidden shrink-0 w-full bg-emerald-950/85 backdrop-blur-md border-b border-emerald-700/50 px-3 py-2 sm:px-5 flex-wrap items-center justify-between gap-2 z-30 shadow-lg">
+  <header id="game-topbar" class="hidden shrink-0 w-full bg-emerald-950/85 backdrop-blur-md border-b border-emerald-700/50 px-3 py-2 sm:px-5 flex flex-wrap items-center gap-2 z-30 shadow-lg">
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2">
         <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500 text-emerald-950 font-black text-sm shadow">10</span>
@@ -264,7 +264,7 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2 flex-wrap justify-end">
+    <div class="flex items-center gap-2 flex-wrap">
       <div class="bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-3 py-1 flex items-center gap-1.5">
         <span class="text-xs sm:text-sm text-emerald-300 font-medium">Pile:</span>
         <span id="topbar-pile-info" class="text-sm sm:text-base font-bold text-white">Empty</span>
@@ -282,11 +282,11 @@
       <button id="scoreboard-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-600/60 text-xs sm:text-sm font-semibold text-white transition">Scores</button>
       <button id="rules-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-xs sm:text-sm font-semibold text-emerald-100 transition">Rules</button>
       <button id="leave-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-700/60 text-xs sm:text-sm font-semibold text-rose-100 transition">Leave</button>
+    </div>
 
-      <div id="topbar-turn-box" class="ml-1 bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5">
-        <span class="text-xs sm:text-sm uppercase tracking-wider text-amber-300 font-extrabold leading-none">Turn</span>
-        <div id="topbar-turn" class="text-base sm:text-xl font-black text-amber-300 truncate max-w-[190px] sm:max-w-[280px] leading-tight">—</div>
-      </div>
+    <div id="topbar-turn-box" class="ml-auto bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5">
+      <span class="text-xs sm:text-sm uppercase tracking-wider text-amber-300 font-extrabold leading-none">Turn</span>
+      <div id="topbar-turn" class="text-base sm:text-xl font-black text-amber-300 truncate max-w-[190px] sm:max-w-[280px] leading-tight">—</div>
     </div>
   </header>
 
@@ -307,7 +307,7 @@
       <div class="w-full max-w-2xl bg-emerald-950/75 border border-emerald-700/60 rounded-2xl p-4 shadow-xl backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
         <div class="flex-1 min-w-0">
           <label for="player-name-input" class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">Your Display Name</label>
-          <input id="player-name-input" type="text" maxlength="16" placeholder="Enter your name..."
+          <input id="player-name-input" type="text" maxlength="16" value="You" placeholder="Enter your name..."
             class="w-full min-w-0 px-4 py-2 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-white text-base placeholder-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold" />
         </div>
         <div class="shrink-0">
@@ -570,6 +570,14 @@
     const TOAST_DURATION_MS = 3000;
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
+
+    function getPlayerDisplayName(fallback = 'You') {
+      const input = document.getElementById('player-name-input');
+      const cleaned = (input?.value || '').trim();
+      if (cleaned) return cleaned;
+      if (input) input.value = fallback;
+      return fallback;
+    }
 
     function clearStackError() {
       if (stackErrorTimer) { clearTimeout(stackErrorTimer); stackErrorTimer = null; }
@@ -1100,8 +1108,8 @@
         : 'text-base sm:text-xl font-black text-amber-300 truncate max-w-[190px] sm:max-w-[280px]';
       if (turnBox) {
         turnBox.className = isMyTurn
-          ? 'ml-1 bg-amber-400/20 border-2 border-amber-300 rounded-2xl px-4 py-1.5 shadow-xl flex items-center gap-2.5 ring-2 ring-amber-400/50'
-          : 'ml-1 bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5';
+          ? 'ml-auto bg-amber-400/20 border-2 border-amber-300 rounded-2xl px-4 py-1.5 shadow-xl flex items-center gap-2.5 ring-2 ring-amber-400/50'
+          : 'ml-auto bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5';
       }
       const botWrap = document.getElementById('topbar-bot-speed-wrap');
       botWrap.classList.toggle('hidden', mode !== 'solo'); botWrap.classList.toggle('flex', mode === 'solo');
@@ -1366,11 +1374,15 @@
       playSound('card'); renderAll();
     }
 
+    document.getElementById('player-name-input').addEventListener('blur', () => {
+      getPlayerDisplayName('You');
+    });
+
     document.getElementById('start-solo-btn').addEventListener('click', () => {
       clearBotTimer();
       isExecutingTurn = false;
       botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
-      const name = document.getElementById('player-name-input').value.trim() || 'You';
+      const name = getPlayerDisplayName('You');
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
@@ -1386,7 +1398,7 @@
       try {
         const user = await ensureAuth();
         const { db, fsMod } = await loadFirebase();
-        const name = document.getElementById('player-name-input').value.trim() || 'Host';
+        const name = getPlayerDisplayName('Host');
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
         const code = generateRoomCode();
         const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0 };
@@ -1412,7 +1424,7 @@
         const snap = await fsMod.getDoc(ref);
         if (!snap.exists()) { showToast('Room not found', 'rose'); return; }
         const data = snap.data();
-        const name = document.getElementById('player-name-input').value.trim() || 'Player';
+        const name = getPlayerDisplayName('Player');
         if (!data.players.some(p => p.id === user.uid)) { data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }); await fsMod.updateDoc(ref, { players: data.players }); }
         mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
@@ -1439,7 +1451,7 @@
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
-    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); getPlayerDisplayName('You'); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
