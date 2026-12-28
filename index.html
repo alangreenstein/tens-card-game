@@ -67,12 +67,12 @@
       width: 100%;
     }
 
-    /* Reduced by another 7% from 0.95 (0.95 * 0.93 = 0.8835) */
+    /* Scaled to give the middle side-rail row more vertical room */
     .player-dock-area {
-      transform: scale(0.8835);
+      transform: scale(0.78);
       transform-origin: center bottom;
-      width: 113.1862%;
-      margin-left: -6.5931%;
+      width: 128.2051%;
+      margin-left: -14.1026%;
     }
 
     /* Center pile scaled based on current reduction */
@@ -84,7 +84,7 @@
     .playing-card {
       position: relative;
       width: 66px;
-      height: 94px;
+      height: 84px;
       border-radius: 10px;
       background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
       box-shadow: 0 4px 10px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.9);
@@ -98,7 +98,7 @@
       flex-shrink: 0;
     }
     @media (min-width: 640px) {
-      .playing-card { width: 80px; height: 114px; padding: 6px 8px; }
+      .playing-card { width: 80px; height: 98px; padding: 6px 8px; }
     }
     .playing-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.45); }
     .playing-card.selected {
@@ -141,7 +141,7 @@
         flex-direction: column;
         justify-content: flex-start;
         align-self: flex-start;
-        gap: 4px;
+        gap: 3px;
         width: var(--rail-w);
         max-height: 100%;
         overflow-y: auto;
@@ -160,9 +160,9 @@
     #game-screen[data-opp-count="7"],
     #game-screen[data-opp-count="8"] {
       --mini-card-w: 41.29px;
-      --mini-card-h: 47.04px;
+      --mini-card-h: 40px;
       --mini-slot-w: 43.31px;
-      --mini-slot-h: 48.64px;
+      --mini-slot-h: 41.5px;
       --mini-gap: 4.02px;
       --rail-w: 271px;
     }
@@ -172,6 +172,10 @@
       background: rgba(2, 44, 34, 0.78);
       border: 1px solid rgba(52, 211, 153, 0.35);
       box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+    }
+    #game-screen[data-opp-count="7"] .side-stack-card,
+    #game-screen[data-opp-count="8"] .side-stack-card {
+      padding: 2px 6px;
     }
     #game-screen[data-opp-count="9"] .side-stack-card {
       border-radius: 10px;
@@ -189,6 +193,10 @@
       gap: var(--mini-gap);
       margin-top: 2px;
       flex-wrap: nowrap;
+    }
+    #game-screen[data-opp-count="7"] .mini-stacks,
+    #game-screen[data-opp-count="8"] .mini-stacks {
+      margin-top: 1px;
     }
     .mini-stack-slot {
       position: relative;
@@ -1301,7 +1309,7 @@
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
       me.stacks.forEach((st, idx) => {
         const slot = document.createElement('div');
-        slot.className = 'relative w-[70px] sm:w-[84px] h-[98px] sm:h-[118px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
+        slot.className = 'relative w-[70px] sm:w-[84px] h-[88px] sm:h-[102px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx);
