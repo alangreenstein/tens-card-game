@@ -13,11 +13,11 @@
       --felt-dark: #064e3b;
       --felt-mid: #047857;
       --felt-bright: #059669;
-      --mini-card-w: 44px;
-      --mini-card-h: 64px;
-      --mini-slot-w: 46px;
-      --mini-slot-h: 66px;
-      --mini-gap: 5px;
+      --mini-card-w: 41.8px;
+      --mini-card-h: 60.8px;
+      --mini-slot-w: 43.7px;
+      --mini-slot-h: 62.7px;
+      --mini-gap: 4.75px;
       --rail-w: 242px;
     }
     * { box-sizing: border-box; }
@@ -75,9 +75,9 @@
       margin-left: -2.6316%;
     }
 
-    /* Reduce the pile size by 7% */
+    /* Reduce the pile size by an additional 7% (0.93 * 0.93 = 0.8649) */
     #center-pile-zone {
-      transform: scale(0.93);
+      transform: scale(0.8649);
       transform-origin: center center;
     }
 
@@ -149,20 +149,20 @@
       }
     }
     #game-screen[data-opp-count="9"] {
-      --mini-card-w: 38px;
-      --mini-card-h: 54px;
-      --mini-slot-w: 40px;
-      --mini-slot-h: 56px;
-      --mini-gap: 4px;
+      --mini-card-w: 36.1px;
+      --mini-card-h: 51.3px;
+      --mini-slot-w: 38px;
+      --mini-slot-h: 53.2px;
+      --mini-gap: 3.8px;
       --rail-w: 214px;
     }
     #game-screen[data-opp-count="7"],
     #game-screen[data-opp-count="8"] {
-      --mini-card-w: 41px;
-      --mini-card-h: 59px;
-      --mini-slot-w: 43px;
-      --mini-slot-h: 61px;
-      --mini-gap: 4px;
+      --mini-card-w: 38.95px;
+      --mini-card-h: 56.05px;
+      --mini-slot-w: 40.85px;
+      --mini-slot-h: 57.95px;
+      --mini-gap: 3.8px;
       --rail-w: 226px;
     }
     .side-stack-card {
@@ -212,12 +212,12 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 2px 3px;
-      font-size: 11px;
+      font-size: 10.5px;
       line-height: 1;
       font-weight: 800;
     }
     #game-screen[data-opp-count="9"] .mini-card {
-      font-size: 10px;
+      font-size: 9.5px;
       padding: 2px;
     }
     .mini-card.ten-card {
