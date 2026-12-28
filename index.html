@@ -268,6 +268,27 @@
     .scrollbar-thin::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 999px; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 999px; }
 
+    .round-complete-scroll {
+      scrollbar-width: thick;
+      scrollbar-color: rgba(251, 191, 36, 0.85) rgba(2, 44, 34, 0.75);
+    }
+    .round-complete-scroll::-webkit-scrollbar {
+      width: 16px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-track {
+      background: rgba(2, 44, 34, 0.75);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 999px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.9), rgba(251, 191, 36, 0.98));
+      border: 3px solid rgba(2, 44, 34, 0.8);
+      border-radius: 999px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(253, 224, 71, 1);
+    }
+
     #my-hand-area {
       scrollbar-width: thick;
       scrollbar-color: rgba(251, 191, 36, 0.72) rgba(2, 44, 34, 0.65);
@@ -598,7 +619,7 @@
         <span id="round-summary-last-card" class="px-2.5 py-0.5 rounded-lg bg-emerald-900 border border-amber-400/50 font-extrabold text-amber-300">—</span>
       </div>
       <p id="round-summary-subtitle" class="text-sm sm:text-base text-emerald-200"></p>
-      <div id="round-summary-scores" class="space-y-2 text-left max-h-60 overflow-y-auto scrollbar-thin"></div>
+      <div id="round-summary-scores" class="space-y-2 text-left max-h-60 overflow-y-auto round-complete-scroll pr-1"></div>
       <div class="pt-2 flex justify-center gap-3">
         <button id="next-round-btn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 font-bold text-sm sm:text-base shadow-lg">Start Next Round</button>
         <button id="summary-leave-btn" type="button" class="px-5 py-3 rounded-xl bg-emerald-800 text-white font-semibold text-sm sm:text-base">Back to Lobby</button>
@@ -716,6 +737,7 @@
     let soundEnabled = true;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
+    let lastSummaryStatus = null;
 
     function setSoundEnabled(enabled) {
       soundEnabled = Boolean(enabled);
@@ -739,7 +761,25 @@
       if (!soundEnabled) return;
       try {
         if (!audioCtx) audioCtx = new AudioCtx();
-        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        if (type === 'roundComplete') {
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
+          notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.085);
+            gain.gain.setValueAtTime(0.001, now + i * 0.085);
+            gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.085 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.36);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now + i * 0.085);
+            osc.stop(now + i * 0.085 + 0.38);
+          });
+          return;
+        }
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.connect(gain); gain.connect(audioCtx.destination);
         if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
         else if (type === 'void') { osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25); osc.start(now); osc.stop(now + 0.26); }
@@ -1138,6 +1178,7 @@
       if (!gameState) return;
       const lobby = document.getElementById('lobby-screen'), waiting = document.getElementById('waiting-screen'), game = document.getElementById('game-screen'), topbar = document.getElementById('game-topbar');
       if (gameState.status === 'waiting') {
+        lastSummaryStatus = 'waiting';
         lobby.classList.add('hidden'); game.classList.add('hidden'); topbar.classList.add('hidden'); waiting.classList.remove('hidden');
         document.getElementById('waiting-room-code').textContent = roomCode || '—';
         document.getElementById('waiting-players-list').innerHTML = gameState.players.map(p => `<div class="px-3 py-2 rounded-xl bg-emerald-900/80 border border-emerald-600/50 text-sm sm:text-base font-semibold text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="truncate">${p.name}</span></div>`).join('');
@@ -1298,6 +1339,11 @@
 
       const summaryModal = document.getElementById('round-summary-modal');
       if (gameState.status === 'roundover' || gameState.status === 'gameover') {
+        const summaryKey = `${gameState.round}:${gameState.status}`;
+        if (lastSummaryStatus !== summaryKey) {
+          lastSummaryStatus = summaryKey;
+          playSound('roundComplete');
+        }
         summaryModal.classList.remove('hidden');
         const sum = gameState.roundSummary, lc = sum.lastCardPlayed;
         const badgeEl = document.getElementById('round-summary-badge');
@@ -1318,7 +1364,10 @@
           ? (championLabel === me.name ? 'Game Over — You Win!' : `Game Over — ${championLabel} Wins!`)
           : `${sum.winnerName} Went Out!`;
         document.getElementById('round-summary-scores').innerHTML = sum.breakdown.map((b, i) => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><div><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-xs text-emerald-300">${b.roundPts === 0 ? 'Went out (0 pts)' : `${b.roundPts} pts in hand`}</span></div><strong class="text-amber-300">${b.totalPts} pts</strong></div>`).join('');
-      } else summaryModal.classList.add('hidden');
+      } else {
+        lastSummaryStatus = gameState.status;
+        summaryModal.classList.add('hidden');
+      }
     }
 
     function dedupeSelections(entries) {
@@ -1464,7 +1513,7 @@
       if (!name) return;
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null;
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
@@ -1527,7 +1576,7 @@
       if (!gameState) return;
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0; flipHoldSince = null;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null;
       selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
       const starterId = isReset ? null : (gameState.roundSummary?.winnerId || null);
@@ -1535,7 +1584,7 @@
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
-    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; pendingHandMatchRank = null; clearStackError(); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
