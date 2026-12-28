@@ -497,9 +497,7 @@
       </div>
     </section>
 
-    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 py-1 gap-1.5 max-w-[1440px] mx-auto overflow-hidden">
-      <div id="opponents-area" class="shrink-0 flex flex-nowrap overflow-x-auto scrollbar-thin max-w-full items-start justify-center gap-2 sm:gap-3 w-full pb-0.5"></div>
-
+    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 py-1.5 gap-1.5 max-w-[1440px] mx-auto overflow-hidden">
       <div class="flex-1 min-h-0 flex items-start justify-between gap-2 sm:gap-3 w-full">
         <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
 
@@ -772,7 +770,7 @@
         if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
         const now = audioCtx.currentTime;
         if (type === 'roundComplete') {
-          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
+          const notes = [523.25, 659.25, 783.99, 1046.5];
           notes.forEach((freq, i) => {
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
@@ -1252,10 +1250,8 @@
       if (topCard) pileZone.appendChild(createCardEl(topCard, { disabled: true }));
       else pileZone.innerHTML = `<span class="text-sm sm:text-base font-semibold text-emerald-300/75 text-center">Empty Pile</span>`;
 
-      const oppArea = document.getElementById('opponents-area');
       const leftRail = document.getElementById('left-stacks-rail');
       const rightRail = document.getElementById('right-stacks-rail');
-      oppArea.replaceChildren();
       leftRail.replaceChildren();
       rightRail.replaceChildren();
 
@@ -1265,27 +1261,6 @@
         const active = idx === gameState.turnIndex && gameState.status === 'playing';
         const holding = hold?.playerId === p.id;
         opponents.push({ p, active, holding });
-
-        const tile = document.createElement('div');
-        tile.className = `px-3 py-1.5 rounded-2xl border flex items-center gap-2 shrink-0 ${
-          active
-            ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/80 shadow-lg'
-            : 'bg-emerald-950/70 border-emerald-700/50'
-        }`;
-        const avatar = document.createElement('div');
-        avatar.className = 'w-7 h-7 rounded-full bg-emerald-800 flex items-center justify-center text-xs font-bold shrink-0';
-        avatar.textContent = p.isBot ? '🤖' : p.name[0].toUpperCase();
-        const info = document.createElement('div');
-        info.innerHTML = `
-          <div class="text-xs sm:text-sm font-bold leading-tight flex items-center gap-1.5">
-            <span>${p.name}</span>
-            ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Turn</span>' : ''}
-            ${holding ? '<span class="text-xs text-sky-300">• Selecting</span>' : ''}
-            <span class="text-[11px] text-emerald-300/90 font-medium ml-1">(${totalPlayerCards(p)} cards • ${p.score || 0} pts)</span>
-          </div>
-        `;
-        tile.append(avatar, info);
-        oppArea.appendChild(tile);
       });
 
       game.dataset.oppCount = String(opponents.length);
