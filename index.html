@@ -13,11 +13,12 @@
       --felt-dark: #064e3b;
       --felt-mid: #047857;
       --felt-bright: #059669;
-      --mini-card-w: 38.87px;
-      --mini-card-h: 56.54px;
-      --mini-slot-w: 40.64px;
-      --mini-slot-h: 58.31px;
-      --mini-gap: 4.42px;
+      /* Reduced mini stack size by an additional 5% from previous version */
+      --mini-card-w: 36.93px;
+      --mini-card-h: 53.71px;
+      --mini-slot-w: 38.61px;
+      --mini-slot-h: 55.39px;
+      --mini-gap: 4.2px;
       --rail-w: 242px;
     }
     * { box-sizing: border-box; }
@@ -67,7 +68,7 @@
       width: 100%;
     }
 
-    /* Reduce the entire area where the stack and hand cards are by 5% */
+    /* Scale player dock area at bottom by 0.95 */
     .player-dock-area {
       transform: scale(0.95);
       transform-origin: center bottom;
@@ -75,7 +76,7 @@
       margin-left: -2.6316%;
     }
 
-    /* Reduce the pile size by another 7% (0.8649 * 0.93 = 0.8044) */
+    /* Center pile scaled based on current reduction */
     #center-pile-zone {
       transform: scale(0.8044);
       transform-origin: center center;
@@ -149,20 +150,20 @@
       }
     }
     #game-screen[data-opp-count="9"] {
-      --mini-card-w: 33.57px;
-      --mini-card-h: 47.71px;
-      --mini-slot-w: 35.34px;
-      --mini-slot-h: 49.48px;
-      --mini-gap: 3.53px;
+      --mini-card-w: 31.89px;
+      --mini-card-h: 45.32px;
+      --mini-slot-w: 33.57px;
+      --mini-slot-h: 47.01px;
+      --mini-gap: 3.35px;
       --rail-w: 214px;
     }
     #game-screen[data-opp-count="7"],
     #game-screen[data-opp-count="8"] {
-      --mini-card-w: 36.22px;
-      --mini-card-h: 52.13px;
-      --mini-slot-w: 37.99px;
-      --mini-slot-h: 53.89px;
-      --mini-gap: 3.53px;
+      --mini-card-w: 34.41px;
+      --mini-card-h: 49.52px;
+      --mini-slot-w: 36.09px;
+      --mini-slot-h: 51.2px;
+      --mini-gap: 3.35px;
       --rail-w: 226px;
     }
     .side-stack-card {
@@ -212,12 +213,12 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 2px 3px;
-      font-size: 9.8px;
+      font-size: 9.5px;
       line-height: 1;
       font-weight: 800;
     }
     #game-screen[data-opp-count="9"] .mini-card {
-      font-size: 8.8px;
+      font-size: 8.5px;
       padding: 2px;
     }
     .mini-card.ten-card {
@@ -1111,15 +1112,17 @@
       const card = document.createElement('div');
       card.className = `side-stack-card ${active ? 'active-turn' : ''}`;
       const header = document.createElement('div');
-      header.className = 'flex items-center justify-between gap-1';
+      header.className = 'flex items-center justify-between gap-1.5 flex-wrap';
       header.innerHTML = `
-        <span class="text-xs sm:text-sm font-bold text-white truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>
-        ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase shrink-0">Turn</span>' : ''}
+        <div class="flex items-center gap-1 min-w-0">
+          <span class="text-xs sm:text-sm font-bold text-white truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>
+          ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase shrink-0">Turn</span>' : ''}
+        </div>
+        <div class="text-[11px] text-emerald-300 leading-tight shrink-0">
+          ${totalPlayerCards(p)} cards • ${p.score || 0} pts${holding ? ' • Flip' : ''}
+        </div>
       `;
-      const meta = document.createElement('div');
-      meta.className = 'text-[11px] text-emerald-300 leading-tight';
-      meta.textContent = `${totalPlayerCards(p)} cards • ${p.score || 0} pts${holding ? ' • Flip' : ''}`;
-      card.append(header, meta, createMiniStacksEl(p.stacks));
+      card.append(header, createMiniStacksEl(p.stacks));
       return card;
     }
 
@@ -1229,8 +1232,8 @@
             <span>${p.name}</span>
             ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Turn</span>' : ''}
             ${holding ? '<span class="text-xs text-sky-300">• Selecting</span>' : ''}
+            <span class="text-[11px] text-emerald-300/90 font-medium ml-1">(${totalPlayerCards(p)} cards • ${p.score || 0} pts)</span>
           </div>
-          <div class="text-[11px] sm:text-xs text-emerald-300 leading-tight">${totalPlayerCards(p)} cards • ${p.score || 0} pts</div>
         `;
         tile.append(avatar, info);
         oppArea.appendChild(tile);
