@@ -13,11 +13,10 @@
       --felt-dark: #064e3b;
       --felt-mid: #047857;
       --felt-bright: #059669;
-      /* Reduced mini stack size by an additional 5% from previous version */
       --mini-card-w: 36.93px;
-      --mini-card-h: 53.71px;
+      --mini-card-h: 51.02px;
       --mini-slot-w: 38.61px;
-      --mini-slot-h: 55.39px;
+      --mini-slot-h: 52.62px;
       --mini-gap: 4.2px;
       --rail-w: 242px;
     }
@@ -68,12 +67,12 @@
       width: 100%;
     }
 
-    /* Scale player dock area at bottom by 0.95 */
+    /* Reduced by another 7% from 0.95 (0.95 * 0.93 = 0.8835) */
     .player-dock-area {
-      transform: scale(0.95);
+      transform: scale(0.8835);
       transform-origin: center bottom;
-      width: 105.2632%;
-      margin-left: -2.6316%;
+      width: 113.1862%;
+      margin-left: -6.5931%;
     }
 
     /* Center pile scaled based on current reduction */
@@ -141,41 +140,42 @@
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
-        gap: 6px;
+        align-self: flex-start;
+        gap: 4px;
         width: var(--rail-w);
         max-height: 100%;
         overflow-y: auto;
-        padding: 3px;
+        padding: 0 2px 2px 2px;
         flex-shrink: 0;
       }
     }
     #game-screen[data-opp-count="9"] {
       --mini-card-w: 31.89px;
-      --mini-card-h: 45.32px;
+      --mini-card-h: 43.05px;
       --mini-slot-w: 33.57px;
-      --mini-slot-h: 47.01px;
+      --mini-slot-h: 44.66px;
       --mini-gap: 3.35px;
       --rail-w: 214px;
     }
     #game-screen[data-opp-count="7"],
     #game-screen[data-opp-count="8"] {
       --mini-card-w: 34.41px;
-      --mini-card-h: 49.52px;
+      --mini-card-h: 47.04px;
       --mini-slot-w: 36.09px;
-      --mini-slot-h: 51.2px;
+      --mini-slot-h: 48.64px;
       --mini-gap: 3.35px;
       --rail-w: 226px;
     }
     .side-stack-card {
-      border-radius: 13px;
-      padding: 6px 8px;
+      border-radius: 11px;
+      padding: 4px 7px;
       background: rgba(2, 44, 34, 0.78);
       border: 1px solid rgba(52, 211, 153, 0.35);
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
     }
     #game-screen[data-opp-count="9"] .side-stack-card {
-      border-radius: 11px;
-      padding: 4px 6px;
+      border-radius: 10px;
+      padding: 3px 6px;
     }
     .side-stack-card.active-turn {
       background: rgba(245, 158, 11, 0.2);
@@ -187,7 +187,7 @@
       display: flex;
       align-items: center;
       gap: var(--mini-gap);
-      margin-top: 4px;
+      margin-top: 2px;
       flex-wrap: nowrap;
     }
     .mini-stack-slot {
@@ -468,13 +468,13 @@
       </div>
     </section>
 
-    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 py-2 gap-2 max-w-[1440px] mx-auto overflow-hidden">
-      <div id="opponents-area" class="shrink-0 flex flex-nowrap overflow-x-auto scrollbar-thin max-w-full items-start justify-center gap-2 sm:gap-3 w-full pb-1"></div>
+    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 py-1 gap-1.5 max-w-[1440px] mx-auto overflow-hidden">
+      <div id="opponents-area" class="shrink-0 flex flex-nowrap overflow-x-auto scrollbar-thin max-w-full items-start justify-center gap-2 sm:gap-3 w-full pb-0.5"></div>
 
-      <div class="flex-1 min-h-0 flex items-stretch justify-between gap-2 sm:gap-3 w-full">
+      <div class="flex-1 min-h-0 flex items-start justify-between gap-2 sm:gap-3 w-full">
         <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
 
-        <div class="flex-1 min-w-0 flex flex-col items-center justify-center relative">
+        <div class="flex-1 min-w-0 h-full flex flex-col items-center justify-center relative">
           <div class="flex items-center justify-center gap-4 sm:gap-6 md:gap-8 max-w-full">
             <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
               <span class="text-xs font-bold text-emerald-300">Decks</span>
