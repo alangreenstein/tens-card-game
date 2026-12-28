@@ -67,6 +67,20 @@
       width: 100%;
     }
 
+    /* Reduce the entire area where the stack and hand cards are by 5% */
+    .player-dock-area {
+      transform: scale(0.95);
+      transform-origin: center bottom;
+      width: 105.2632%;
+      margin-left: -2.6316%;
+    }
+
+    /* Reduce the pile size by 7% */
+    #center-pile-zone {
+      transform: scale(0.93);
+      transform-origin: center center;
+    }
+
     .playing-card {
       position: relative;
       width: 66px;
@@ -232,12 +246,12 @@
       position: static;
       transform: none;
       opacity: 1;
-      width: 84px;
-      height: 120px;
+      width: 78px;
+      height: 112px;
       box-shadow: 0 8px 18px rgba(0,0,0,0.45);
     }
     @media (min-width: 640px) {
-      #center-pile-cards .playing-card { width: 102px; height: 144px; }
+      #center-pile-cards .playing-card { width: 95px; height: 134px; }
     }
     #center-pile-cards .playing-card:hover { transform: none; }
 
@@ -495,7 +509,7 @@
         <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
       </div>
 
-      <div class="shrink-0 w-full bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
+      <div class="player-dock-area shrink-0 bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
             <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
