@@ -1319,7 +1319,9 @@
         if (flippedSlot?.top) {
           lockedSelection = { source: 'stackTop', cardId: flippedSlot.top.id, stackIndex: hold.stackIndex };
           const anchor = { source: 'stackTop', card: flippedSlot.top, stackIndex: hold.stackIndex };
-          selectedCards = [anchor];
+          const matchingStacks = collectMatchingStackCards(me, flippedSlot.top.rank, `stackTop:${flippedSlot.top.id}:${hold.stackIndex}`);
+          const matchingHand = collectMatchingHandCards(me, flippedSlot.top.rank);
+          selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
         }
       }
 
@@ -1484,6 +1486,18 @@
       });
     }
 
+    function collectMatchingHandCards(me, rank, excludeCardId = null) {
+      const targetRank = rankKey(rank);
+      if (targetRank === '10') return [];
+      const matches = [];
+      (me.hand || []).forEach(c => {
+        if (rankKey(c.rank) === targetRank && c.id !== excludeCardId) {
+          matches.push({ source: 'hand', card: c, stackIndex: null });
+        }
+      });
+      return matches;
+    }
+
     function collectMatchingStackCards(me, rank, excludeKey = null) {
       const targetRank = rankKey(rank);
       if (targetRank === '10') return [];
@@ -1499,10 +1513,11 @@
 
     function collectMatchingCards(me, rank) {
       const targetRank = rankKey(rank);
-      const matches = [];
-      (me.hand || []).forEach(c => { if (rankKey(c.rank) === targetRank) matches.push({ source: 'hand', card: c, stackIndex: null }); });
-      matches.push(...collectMatchingStackCards(me, rank));
-      return matches;
+      if (targetRank === '10') return [];
+      return [
+        ...collectMatchingHandCards(me, targetRank),
+        ...collectMatchingStackCards(me, targetRank)
+      ];
     }
 
     function getLockedAnchorEntry(me) {
@@ -1537,7 +1552,8 @@
       lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
       const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
       const matchingStacks = collectMatchingStackCards(nextMe, flippedCard.rank, `stackTop:${flippedCard.id}:${stackIndex}`);
-      selectedCards = dedupeSelections([anchor, ...matchingStacks]);
+      const matchingHand = collectMatchingHandCards(nextMe, flippedCard.rank);
+      selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
 
       playSound('card');
       await commitGameState(nextState);
@@ -1587,7 +1603,8 @@
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
         const anchor = { source, card, stackIndex: normIdx };
         const matchingStacks = collectMatchingStackCards(me, card.rank, `${source}:${card.id}:${normIdx}`);
-        selectedCards = dedupeSelections([anchor, ...matchingStacks]);
+        const matchingHand = collectMatchingHandCards(me, card.rank);
+        selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
         clearStackError();
         playSound('card'); renderAll(); return;
       }
@@ -1601,11 +1618,17 @@
         playSound('card'); renderAll(); return;
       }
 
-      if (idx !== -1) selectedCards.splice(idx, 1);
-      else if (rankKey(card.rank) === '10') selectedCards = [{ source, card, stackIndex: normIdx }];
-      else if (selectedCards.length && rankKey(selectedCards[0].card.rank) === rankKey(card.rank)) selectedCards.push({ source, card, stackIndex: normIdx });
-      else selectedCards = collectMatchingCards(me, card.rank);
-      selectedCards = dedupeSelections(selectedCards);
+      if (rankKey(card.rank) === '10') {
+        selectedCards = idx !== -1 ? [] : [{ source, card, stackIndex: normIdx }];
+      } else {
+        const group = collectMatchingCards(me, card.rank);
+        const allGroupSelected = group.length > 0 && group.every(g => isSelectedCard(g.source, g.card.id, g.stackIndex));
+        if (allGroupSelected) {
+          selectedCards = selectedCards.filter(sc => rankKey(sc.card.rank) !== rankKey(card.rank));
+        } else {
+          selectedCards = dedupeSelections([...selectedCards, ...group]);
+        }
+      }
       clearStackError();
       playSound('card'); renderAll();
     }
