@@ -582,7 +582,7 @@
             <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
             <span id="my-score-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-xs sm:text-sm font-bold text-amber-300">0 pts</span>
             <span id="my-cards-count" class="text-xs sm:text-sm text-emerald-300">19 cards left</span>
-            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 points in hand + stacks</span>
+            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 points (face-up)</span>
           </div>
         </div>
         <div class="flex flex-col items-center">
@@ -865,7 +865,7 @@
     const playerHandPoints = (p) => (p.hand || []).reduce((s, c) => s + cardPoints(c), 0);
     const playerRemainingPoints = (p) =>
       playerHandPoints(p) +
-      (p.stacks || []).reduce((s, st) => s + cardPoints(st?.top) + cardPoints(st?.bottom), 0);
+      (p.stacks || []).reduce((s, st) => s + cardPoints(st?.top), 0);
 
     let mode = 'solo', myId = 'local-player', roomCode = null, gameState = null, selectedCards = [], lockedSelection = null, pendingHandMatchRank = null, botTimer = null, botSpeedMs = 1200;
     let isExecutingTurn = false;
@@ -1034,8 +1034,10 @@
         const prevTopRank = state.pile.length ? rankKey(state.pile[state.pile.length - 1].rank) : null;
         const playedVal = RANK_VALUE[playedRank] ?? 0;
         const prevTopVal = prevTopRank ? (RANK_VALUE[prevTopRank] ?? 0) : 0;
-        const isEqualOrLowerRank = !prevTopRank || playedRank === prevTopRank || playedVal <= prevTopVal;
-        const isHigherThanPile = Boolean(prevTopRank) && playedVal > prevTopVal && playedRank !== prevTopRank;
+
+        // Strictly: same rank NEVER picks up the pile; only a higher face value picks up.
+        const isSameRank = Boolean(prevTopRank) && playedRank === prevTopRank;
+        const isHigherThanPile = Boolean(prevTopRank) && playedRank !== '10' && !isSameRank && playedVal > prevTopVal;
 
         let goAgain = false, voided = false, pickedUp = false;
 
@@ -1044,7 +1046,7 @@
           voided = true; goAgain = true;
           state.lastAction = `${player.name} played a 10 — VOIDED!`;
           playSound('void');
-        } else if (isEqualOrLowerRank && totalRankCount >= 4) {
+        } else if (!isHigherThanPile && totalRankCount >= 4) {
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
           voided = true; goAgain = true;
           state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
@@ -1060,7 +1062,7 @@
           playSound('pickup');
         } else {
           state.pile.push(...playedCards);
-          if (rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
+          if (isSameRank || rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
           else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
           state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
           playSound('card');
@@ -1367,7 +1369,7 @@
       document.getElementById('my-player-name').innerHTML = `${me.name} ${myTurnBadge}`;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
-      document.getElementById('my-hand-points').textContent = `${playerRemainingPoints(me)} points in hand + stacks`;
+      document.getElementById('my-hand-points').textContent = `${playerRemainingPoints(me)} points (face-up)`;
 
       const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
       const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
