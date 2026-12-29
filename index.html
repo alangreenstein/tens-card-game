@@ -562,13 +562,23 @@
                 </div>
                 <span id="pile-value-count" class="text-sm sm:text-base font-black text-amber-400 drop-shadow-sm mt-1 leading-none">0 played</span>
               </div>
-              <div id="turn-banner" class="mt-2.5 px-3.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-600/50 text-xs sm:text-sm font-semibold text-emerald-100 text-center max-w-[220px] sm:max-w-[260px]">Waiting for move...</div>
             </div>
 
             <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-amber-400/35 bg-emerald-950/35 text-center p-1.5">
               <span class="text-xs font-bold text-amber-300">Same</span>
               <span id="table-streak-count" class="text-xl font-black text-white">0/4</span>
               <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">4 voids<br/>the pile</span>
+            </div>
+          </div>
+
+          <div id="play-history-panel" class="mt-3 w-full max-w-xl rounded-2xl bg-emerald-950/85 border border-emerald-700/60 px-4 py-2 shadow-lg flex flex-col gap-1">
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+              <span class="uppercase tracking-wider font-extrabold text-amber-300 shrink-0">Latest Play:</span>
+              <span id="latest-play-msg" class="font-semibold text-white truncate">Waiting for move...</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+              <span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">Previous Play:</span>
+              <span id="previous-play-msg" class="text-emerald-200/80 truncate">—</span>
             </div>
           </div>
         </div>
@@ -582,7 +592,7 @@
             <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
             <span id="my-score-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-xs sm:text-sm font-bold text-amber-300">0 pts</span>
             <span id="my-cards-count" class="text-xs sm:text-sm text-emerald-300">19 cards left</span>
-            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 points (face-up)</span>
+            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 Points for Face-Up Cards</span>
           </div>
         </div>
         <div class="flex flex-col items-center">
@@ -875,6 +885,16 @@
     let flipHoldSince = null;
     let pileHoverHideTimer = null;
 
+    function recordPlayAction(state, actionText) {
+      const prevLatest = state.lastAction || null;
+      if (prevLatest && !prevLatest.startsWith('Round ') && !prevLatest.includes('starts Round ')) {
+        state.previousPlayAction = prevLatest;
+      } else if (!state.previousPlayAction) {
+        state.previousPlayAction = null;
+      }
+      state.lastAction = actionText;
+    }
+
     function showPilePopover() {
       if (pileHoverHideTimer) { clearTimeout(pileHoverHideTimer); pileHoverHideTimer = null; }
       const pop = document.getElementById('pile-hover-popover');
@@ -975,6 +995,7 @@
         lastAction: roundNum > 1
           ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!`
           : `${players[startIndex].name} starts Round ${roundNum}!`,
+        previousPlayAction: null,
         roundSummary: null, gameWinner: null
       };
     }
@@ -1035,7 +1056,6 @@
         const playedVal = RANK_VALUE[playedRank] ?? 0;
         const prevTopVal = prevTopRank ? (RANK_VALUE[prevTopRank] ?? 0) : 0;
 
-        // Strictly: same rank NEVER picks up the pile; only a higher face value picks up.
         const isSameRank = Boolean(prevTopRank) && playedRank === prevTopRank;
         const isHigherThanPile = Boolean(prevTopRank) && playedRank !== '10' && !isSameRank && playedVal > prevTopVal;
 
@@ -1044,12 +1064,12 @@
         if (playedRank === '10') {
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
           voided = true; goAgain = true;
-          state.lastAction = `${player.name} played a 10 — VOIDED!`;
+          recordPlayAction(state, `${player.name} played a 10 — VOIDED!`);
           playSound('void');
         } else if (!isHigherThanPile && totalRankCount >= 4) {
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
           voided = true; goAgain = true;
-          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
+          recordPlayAction(state, `${player.name} voided with ${totalRankCount}× ${playedRank}!`);
           playSound('void');
         } else if (isHigherThanPile) {
           const takenPts = pilePoints(state.pile);
@@ -1058,13 +1078,13 @@
           state.lastPlayedRank = playedRank;
           state.sameCardCount = playedCards.length;
           pickedUp = true;
-          state.lastAction = `${player.name} took pile (+${takenPts} pts).`;
+          recordPlayAction(state, `${player.name} took pile (+${takenPts} pts).`);
           playSound('pickup');
         } else {
           state.pile.push(...playedCards);
           if (isSameRank || rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
           else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
-          state.lastAction = `${player.name} played ${playedCards.length}× ${playedRank}.`;
+          recordPlayAction(state, `${player.name} played ${playedCards.length}× ${playedRank}.`);
           playSound('card');
         }
 
@@ -1165,7 +1185,7 @@
             flipHoldSince = null;
             if (botRetryCount >= 2) {
               nextState.turnIndex = (botIdx + 1) % nextState.players.length;
-              nextState.lastAction = `${currentBot.name} skipped after a turn error.`;
+              recordPlayAction(nextState, `${currentBot.name} skipped after a turn error.`);
               botRetryKey = null;
               botRetryCount = 0;
             }
@@ -1325,11 +1345,14 @@
       document.getElementById('table-decks-count').textContent = gameState.decks;
       document.getElementById('table-streak-count').textContent = `${getConsecutiveTopCount(gameState.pile)}/4`;
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
-      document.getElementById('turn-banner').textContent = hold
+
+      const latestText = hold
         ? (hold.playerId === me.id
           ? `Flipped ${hold.rank} — play the locked stack card.`
           : `Waiting for ${holdOwner?.name || 'Player'} to finish selecting matching cards...`)
-        : (gameState.lastAction || '');
+        : (gameState.lastAction || 'Waiting for move...');
+      document.getElementById('latest-play-msg').textContent = latestText;
+      document.getElementById('previous-play-msg').textContent = gameState.previousPlayAction || '—';
 
       const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
@@ -1369,7 +1392,7 @@
       document.getElementById('my-player-name').innerHTML = `${me.name} ${myTurnBadge}`;
       document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
       document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
-      document.getElementById('my-hand-points').textContent = `${playerRemainingPoints(me)} points (face-up)`;
+      document.getElementById('my-hand-points').textContent = `${playerRemainingPoints(me)} Points for Face-Up Cards`;
 
       const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
       const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
@@ -1605,7 +1628,7 @@
         const { db, fsMod } = await loadFirebase();
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
         const code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0 };
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
         mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
