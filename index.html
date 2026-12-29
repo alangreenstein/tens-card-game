@@ -1086,6 +1086,10 @@
         const isSameRank = Boolean(prevTopRank) && playedRank === prevTopRank;
         const isHigherThanPile = Boolean(prevTopRank) && playedRank !== '10' && !isSameRank && playedVal > prevTopVal;
 
+        const playedLabel = playedCards.length === 1
+          ? `1× ${playedCards[0].rank}${playedCards[0].suit}`
+          : `${playedCards.length}× ${playedRank}`;
+
         let goAgain = false, voided = false, pickedUp = false;
 
         if (playedRank === '10') {
@@ -1096,13 +1100,10 @@
         } else if (!isHigherThanPile && totalRankCount >= 4) {
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
           voided = true; goAgain = true;
-          recordPlayAction(state, `${player.name} voided with ${totalRankCount}× ${playedRank}!`);
+          recordPlayAction(state, `${player.name} played ${playedLabel} and voided the pile with ${totalRankCount}× ${playedRank}!`);
           playSound('void');
         } else if (isHigherThanPile) {
           const takenPts = pilePoints(state.pile);
-          const playedLabel = playedCards.length === 1
-            ? `1× ${playedCards[0].rank}${playedCards[0].suit}`
-            : `${playedCards.length}× ${playedRank}`;
           player.hand = sortHand([...player.hand, ...state.pile]);
           state.pile = [...playedCards];
           state.lastPlayedRank = playedRank;
