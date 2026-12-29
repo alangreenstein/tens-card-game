@@ -172,11 +172,29 @@
         justify-content: flex-start;
         align-self: flex-start;
         gap: 3px;
-        width: var(--rail-w);
+        width: calc(var(--rail-w) + 12px);
         max-height: 100%;
         overflow-y: auto;
-        padding: 0 2px 2px 2px;
+        padding: 0 4px 2px 2px;
         flex-shrink: 0;
+        scrollbar-width: thick;
+        scrollbar-color: rgba(251, 191, 36, 0.85) rgba(2, 44, 34, 0.75);
+      }
+      .side-stack-rail::-webkit-scrollbar {
+        width: 14px;
+      }
+      .side-stack-rail::-webkit-scrollbar-track {
+        background: rgba(2, 44, 34, 0.75);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+        border-radius: 999px;
+      }
+      .side-stack-rail::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, rgba(245, 158, 11, 0.9), rgba(251, 191, 36, 0.98));
+        border: 2px solid rgba(2, 44, 34, 0.8);
+        border-radius: 999px;
+      }
+      .side-stack-rail::-webkit-scrollbar-thumb:hover {
+        background: rgba(253, 224, 71, 1);
       }
     }
     #game-screen[data-opp-count="9"] {
@@ -529,7 +547,7 @@
 
     <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 pt-1.5 pb-2 sm:pb-3 gap-1.5 max-w-[1440px] mx-auto overflow-hidden">
       <div class="flex-1 min-h-0 flex items-start justify-between gap-2 sm:gap-3 w-full">
-        <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
+        <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail"></aside>
 
         <div class="flex-1 min-w-0 h-full flex flex-col items-center justify-center relative">
           <div class="flex items-center justify-center gap-4 sm:gap-6 md:gap-8 max-w-full">
@@ -580,10 +598,14 @@
               <span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">Previous Play:</span>
               <span id="previous-play-msg" class="text-emerald-200/80 truncate">—</span>
             </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+              <span class="uppercase tracking-wider font-bold text-emerald-300/70 shrink-0">2nd Previous:</span>
+              <span id="second-previous-play-msg" class="text-emerald-200/65 truncate">—</span>
+            </div>
           </div>
         </div>
 
-        <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail scrollbar-thin"></aside>
+        <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail"></aside>
       </div>
 
       <div class="player-dock-area shrink-0 bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
@@ -887,8 +909,12 @@
 
     function recordPlayAction(state, actionText) {
       const prevLatest = state.lastAction || null;
+      const prevFirst = state.previousPlayAction || null;
       if (prevLatest && !prevLatest.startsWith('Round ') && !prevLatest.includes('starts Round ')) {
         state.previousPlayAction = prevLatest;
+        if (prevFirst && !prevFirst.startsWith('Round ') && !prevFirst.includes('starts Round ')) {
+          state.secondPreviousPlayAction = prevFirst;
+        }
       } else if (!state.previousPlayAction) {
         state.previousPlayAction = null;
       }
@@ -996,6 +1022,7 @@
           ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!`
           : `${players[startIndex].name} starts Round ${roundNum}!`,
         previousPlayAction: null,
+        secondPreviousPlayAction: null,
         roundSummary: null, gameWinner: null
       };
     }
@@ -1355,6 +1382,7 @@
         : (gameState.lastAction || 'Waiting for move...');
       document.getElementById('latest-play-msg').textContent = latestText;
       document.getElementById('previous-play-msg').textContent = gameState.previousPlayAction || '—';
+      document.getElementById('second-previous-play-msg').textContent = gameState.secondPreviousPlayAction || '—';
 
       const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
@@ -1669,7 +1697,7 @@
         const { db, fsMod } = await loadFirebase();
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
         const code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null };
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
         mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
