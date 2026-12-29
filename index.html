@@ -548,7 +548,7 @@
           </div>
         </div>
         <div class="flex flex-col items-center">
-          <div class="text-xs uppercase tracking-wider font-semibold text-emerald-300/85 mb-1">Your 4 Stacks (Top Face-Up • Bottom Mystery — Blue Lock = Anchor)</div>
+          <div class="text-xs uppercase tracking-wider font-semibold text-emerald-300/85 mb-1">Cards with Blue borders MUST BE PLAYED — Cards with Yellow borders may be de-selected</div>
           <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
             <div id="my-stacks-area" class="flex items-center justify-center gap-2.5 sm:gap-4 flex-wrap"></div>
             <button id="play-selected-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-sm sm:text-base font-bold shadow-lg disabled:opacity-40 flex items-center gap-2 shrink-0" disabled>
@@ -954,7 +954,8 @@
         const prevTopRank = state.pile.length ? rankKey(state.pile[state.pile.length - 1].rank) : null;
         const playedVal = RANK_VALUE[playedRank] ?? 0;
         const prevTopVal = prevTopRank ? (RANK_VALUE[prevTopRank] ?? 0) : 0;
-        const isHigherThanPile = Boolean(prevTopRank) && playedVal > prevTopVal;
+        const isEqualOrLowerRank = !prevTopRank || playedRank === prevTopRank || playedVal <= prevTopVal;
+        const isHigherThanPile = Boolean(prevTopRank) && playedVal > prevTopVal && playedRank !== prevTopRank;
 
         let goAgain = false, voided = false, pickedUp = false;
 
@@ -962,6 +963,11 @@
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
           voided = true; goAgain = true;
           state.lastAction = `${player.name} played a 10 — VOIDED!`;
+          playSound('void');
+        } else if (isEqualOrLowerRank && totalRankCount >= 4) {
+          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
+          voided = true; goAgain = true;
+          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
           playSound('void');
         } else if (isHigherThanPile) {
           const takenPts = pilePoints(state.pile);
@@ -972,11 +978,6 @@
           pickedUp = true;
           state.lastAction = `${player.name} took pile (+${takenPts} pts).`;
           playSound('pickup');
-        } else if (totalRankCount >= 4) {
-          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
-          voided = true; goAgain = true;
-          state.lastAction = `${player.name} voided with ${totalRankCount}× ${playedRank}!`;
-          playSound('void');
         } else {
           state.pile.push(...playedCards);
           if (rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
@@ -1190,8 +1191,12 @@
         document.getElementById('waiting-room-code').textContent = roomCode || '—';
         document.getElementById('waiting-players-list').innerHTML = gameState.players.map(p => `<div class="px-3 py-2 rounded-xl bg-emerald-900/80 border border-emerald-600/50 text-sm sm:text-base font-semibold text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="truncate">${p.name}</span></div>`).join('');
         const isHost = gameState.players[0]?.id === myId, startBtn = document.getElementById('start-online-game-btn');
-        startBtn.disabled = !isHost || gameState.players.length < 2;
-        startBtn.textContent = isHost ? (gameState.players.length < 2 ? 'Need 2+ Players' : 'Deal Cards & Start') : 'Waiting for Host...';
+        const needed = gameState.maxPlayers || 2;
+        const isFull = gameState.players.length >= needed;
+        startBtn.disabled = !isHost || !isFull;
+        startBtn.textContent = isHost
+          ? (!isFull ? `Waiting for Players (${gameState.players.length}/${needed})` : 'Deal Cards & Start')
+          : `Waiting for Host (${gameState.players.length}/${needed})...`;
         return;
       }
       lobby.classList.add('hidden'); waiting.classList.add('hidden'); game.classList.remove('hidden'); topbar.classList.remove('hidden');
@@ -1207,8 +1212,7 @@
         if (flippedSlot?.top) {
           lockedSelection = { source: 'stackTop', cardId: flippedSlot.top.id, stackIndex: hold.stackIndex };
           const anchor = { source: 'stackTop', card: flippedSlot.top, stackIndex: hold.stackIndex };
-          if (rankKey(flippedSlot.top.rank) === '10') selectedCards = [anchor];
-          else selectedCards = dedupeSelections([anchor, ...collectMatchingCards(me, flippedSlot.top.rank, 'stackTop', flippedSlot.top.id, hold.stackIndex)]);
+          selectedCards = [anchor];
         }
       }
 
@@ -1217,7 +1221,7 @@
       const turnEl = document.getElementById('topbar-turn');
       const turnBox = document.getElementById('topbar-turn-box');
       turnEl.textContent = hold
-        ? (hold.playerId === me.id ? `Select matching ${hold.rank}s` : `${holdOwner?.name || 'Player'} selecting...`)
+        ? (hold.playerId === me.id ? `Play flipped ${hold.rank}` : `${holdOwner?.name || 'Player'} selecting...`)
         : (isMyTurn ? 'YOUR TURN' : (turnPlayer?.name || '—'));
       turnEl.className = isMyTurn
         ? 'text-base sm:text-xl font-black text-emerald-950 bg-amber-400 px-3 py-0.5 rounded-lg truncate max-w-[190px] sm:max-w-[280px] shadow'
@@ -1236,7 +1240,7 @@
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
       document.getElementById('turn-banner').textContent = hold
         ? (hold.playerId === me.id
-          ? `Flipped ${hold.rank} — select matching ${hold.rank}s or play.`
+          ? `Flipped ${hold.rank} — play the locked stack card.`
           : `Waiting for ${holdOwner?.name || 'Player'} to finish selecting matching cards...`)
         : (gameState.lastAction || '');
 
@@ -1289,11 +1293,11 @@
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          const allowedByLock = !lockedSelection || locked;
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.top) {
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          const allowedByLock = !lockedSelection || locked;
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const disabled = !isMyTurn || Boolean(lockedSelection);
@@ -1317,7 +1321,13 @@
       const playBtn = document.getElementById('play-selected-btn'), previewBadge = document.getElementById('play-preview-badge');
       playBtn.disabled = !isMyTurn || !selectedCards.length;
       if (selectedCards.length) {
-        previewBadge.textContent = `${selectedCards.length}× ${selectedCards[0].card.rank}`;
+        const stackCards = selectedCards.filter(sc => sc.source !== 'hand');
+        const handCards = selectedCards.filter(sc => sc.source === 'hand');
+        if (stackCards.length === 1 && handCards.length === 0) {
+          previewBadge.textContent = `1× ${stackCards[0].card.rank}`;
+        } else {
+          previewBadge.textContent = `${selectedCards.length}× ${selectedCards[0].card.rank}`;
+        }
         previewBadge.classList.remove('hidden');
       } else previewBadge.classList.add('hidden');
 
@@ -1338,7 +1348,7 @@
         if (sum.gameEnded) {
           badgeEl.textContent = 'Game Over';
           subtitleEl.textContent = `${sum.winnerName} went out, reaching the 250-point limit. Lowest total score wins!`;
-          nextBtn.textContent = 'Game Over — Play Again';
+          nextBtn.textContent = 'Start New Game';
         } else {
           badgeEl.textContent = 'Round Complete';
           subtitleEl.textContent = `${sum.winnerName} emptied all cards.`;
@@ -1367,11 +1377,6 @@
       const targetRank = rankKey(rank);
       const matches = [];
       (me.hand || []).forEach(c => { if (rankKey(c.rank) === targetRank) matches.push({ source: 'hand', card: c, stackIndex: null }); });
-      (me.stacks || []).forEach((st, i) => {
-        if (!st?.top || rankKey(st.top.rank) !== targetRank) return;
-        const isExcluded = excludeSource === 'stackTop' && st.top.id === excludeCardId && (excludeStackIndex ?? null) === i;
-        if (!isExcluded) matches.push({ source: 'stackTop', card: st.top, stackIndex: i });
-      });
       return matches;
     }
 
@@ -1405,13 +1410,7 @@
       nextState.flipHold = { playerId: me.id, stackIndex, rank: flippedCard.rank };
 
       lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
-      const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
-      if (rankKey(flippedCard.rank) === '10') {
-        selectedCards = [anchor];
-      } else {
-        const matches = collectMatchingCards(nextMe, flippedCard.rank, 'stackTop', flippedCard.id, stackIndex);
-        selectedCards = dedupeSelections([anchor, ...matches]);
-      }
+      selectedCards = [{ source: 'stackTop', card: flippedCard, stackIndex }];
 
       playSound('card');
       await commitGameState(nextState);
@@ -1438,8 +1437,8 @@
           showStackError('Locked 10 must be played alone.');
           return;
         }
-        if (rankKey(card.rank) !== anchorRank) {
-          showStackError(`Only matching ${anchorRank}s can be selected or deselected with this stack card.`);
+        if (source !== 'hand' || rankKey(card.rank) !== anchorRank) {
+          showStackError(`Only matching ${anchorRank}s from your hand can be selected or deselected with this stack card.`);
           return;
         }
         if (idx !== -1) selectedCards.splice(idx, 1);
@@ -1459,13 +1458,7 @@
 
       if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        const anchor = { source, card, stackIndex: normIdx };
-        if (rankKey(card.rank) === '10') {
-          selectedCards = [anchor];
-        } else {
-          const matches = collectMatchingCards(me, card.rank, source, card.id, normIdx);
-          selectedCards = dedupeSelections([anchor, ...matches]);
-        }
+        selectedCards = [{ source, card, stackIndex: normIdx }];
         clearStackError();
         playSound('card'); renderAll(); return;
       }
@@ -1555,7 +1548,10 @@
     document.getElementById('lobby-sound-off-btn').addEventListener('click', () => setSoundEnabled(false));
     document.getElementById('sound-toggle-btn').addEventListener('click', () => setSoundEnabled(!soundEnabled));
     document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
-    document.getElementById('start-online-game-btn').addEventListener('click', () => commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers)));
+    document.getElementById('start-online-game-btn').addEventListener('click', () => {
+      if (!gameState || gameState.players.length < (gameState.maxPlayers || 2)) return;
+      commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers));
+    });
     document.getElementById('next-round-btn').addEventListener('click', async () => {
       if (!gameState) return;
       clearBotTimer();
