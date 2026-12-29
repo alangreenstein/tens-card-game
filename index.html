@@ -1653,12 +1653,10 @@
       if (rankKey(card.rank) === '10') {
         selectedCards = idx !== -1 ? [] : [{ source, card, stackIndex: normIdx }];
       } else {
-        const group = collectMatchingCards(me, card.rank);
-        const allGroupSelected = group.length > 0 && group.every(g => isSelectedCard(g.source, g.card.id, g.stackIndex));
-        if (allGroupSelected) {
-          selectedCards = selectedCards.filter(sc => rankKey(sc.card.rank) !== rankKey(card.rank));
+        if (idx !== -1) {
+          selectedCards.splice(idx, 1);
         } else {
-          selectedCards = dedupeSelections([...selectedCards, ...group]);
+          selectedCards = dedupeSelections([...selectedCards, { source, card, stackIndex: normIdx }]);
         }
       }
       clearStackError();
