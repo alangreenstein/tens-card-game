@@ -93,6 +93,17 @@
       z-index: 45;
       pointer-events: auto;
     }
+
+    /* 10 Plays hover pop-up window */
+    #play-history-popover {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: 340px;
+      max-width: 85vw;
+      z-index: 46;
+      pointer-events: auto;
+    }
     .pile-chip {
       display: inline-flex;
       align-items: center;
@@ -269,12 +280,20 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 2px 3px;
-      font-size: 9.5px;
+      font-size: 13px;
       line-height: 1;
-      font-weight: 800;
+      font-weight: 900;
+    }
+    .mini-card-rank {
+      font-size: 1.05em;
+      letter-spacing: -0.04em;
+    }
+    .mini-card-suit {
+      font-size: 0.8em;
+      line-height: 1;
     }
     #game-screen[data-opp-count="9"] .mini-card {
-      font-size: 8.5px;
+      font-size: 11.5px;
       padding: 2px;
     }
     .mini-card.ten-card {
@@ -345,22 +364,22 @@
       background: rgba(253, 224, 71, 1);
     }
 
-    #play-history-modal-list {
+    #play-history-popover-list {
       scrollbar-width: thick;
       scrollbar-color: rgba(251, 191, 36, 0.72) rgba(2, 44, 34, 0.65);
     }
-    #play-history-modal-list::-webkit-scrollbar { width: 16px; }
-    #play-history-modal-list::-webkit-scrollbar-track {
+    #play-history-popover-list::-webkit-scrollbar { width: 16px; }
+    #play-history-popover-list::-webkit-scrollbar-track {
       background: rgba(2, 44, 34, 0.65);
       border: 1px solid rgba(52, 211, 153, 0.25);
       border-radius: 999px;
     }
-    #play-history-modal-list::-webkit-scrollbar-thumb {
+    #play-history-popover-list::-webkit-scrollbar-thumb {
       background: linear-gradient(180deg, rgba(245, 158, 11, 0.85), rgba(251, 191, 36, 0.95));
       border: 2px solid rgba(2, 44, 34, 0.75);
       border-radius: 999px;
     }
-    #play-history-modal-list::-webkit-scrollbar-thumb:hover {
+    #play-history-popover-list::-webkit-scrollbar-thumb:hover {
       background: rgba(253, 224, 71, 1);
     }
 
@@ -619,9 +638,18 @@
                 <span class="uppercase tracking-wider font-extrabold text-amber-300 shrink-0">Latest Play:</span>
                 <span id="latest-play-msg" class="font-semibold text-white break-words">Waiting for move...</span>
               </div>
-              <button id="play-history-btn" type="button" class="px-2.5 py-0.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 border border-amber-400/50 text-[11px] sm:text-xs font-bold text-amber-300 shrink-0 transition">
-                10 Plays
-              </button>
+              <div class="relative shrink-0" id="play-history-hover-anchor">
+                <button id="play-history-btn" type="button" aria-haspopup="true" aria-expanded="false" class="px-2.5 py-0.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 border border-amber-400/50 text-[11px] sm:text-xs font-bold text-amber-300 shrink-0 transition">
+                  10 Plays
+                </button>
+                <div id="play-history-popover" class="hidden rounded-2xl bg-emerald-950/95 border border-amber-400/70 shadow-2xl backdrop-blur-md p-3 text-left">
+                  <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Last 10 Plays</span>
+                    <span class="text-[11px] font-bold text-emerald-200">Newest first</span>
+                  </div>
+                  <div id="play-history-popover-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+                </div>
+              </div>
             </div>
             <div id="previous-plays-list" class="flex flex-col gap-1"></div>
           </div>
@@ -660,19 +688,6 @@
     </section>
   </main>
 
-  <div id="play-history-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-emerald-950 border border-amber-400/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Last 10 Plays</h3>
-          <p class="text-xs text-emerald-300/85 mt-0.5">Most recent plays first</p>
-        </div>
-        <button id="close-play-history-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
-      </div>
-      <div id="play-history-modal-list" class="space-y-1.5 max-h-80 overflow-y-auto pr-1"></div>
-    </div>
-  </div>
-
   <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
@@ -688,7 +703,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.02</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.03</div>
         </div>
         <button id="close-rules-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
@@ -946,6 +961,7 @@
     let botWatchdog = null;
     let flipHoldSince = null;
     let pileHoverHideTimer = null;
+    let historyHoverHideTimer = null;
 
     function isPlayHistoryEntry(text) {
       if (!text) return false;
@@ -977,19 +993,19 @@
       state.secondPreviousPlayAction = nextHistory[2] || null;
     }
 
-    function openPlayHistoryModal() {
-      if (!gameState) return;
-      const listEl = document.getElementById('play-history-modal-list');
+    function renderPlayHistoryPopover() {
+      const listEl = document.getElementById('play-history-popover-list');
+      if (!listEl || !gameState) return;
       const entries = getPlayHistoryList(gameState).slice(1, MAX_PREVIOUS_PLAYS + 1);
       listEl.innerHTML = '';
       if (!entries.length) {
-        listEl.innerHTML = '<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-sm text-emerald-200/80">No previous plays yet.</div>';
+        listEl.innerHTML = '<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-xs text-emerald-200/80">No previous plays yet.</div>';
       } else {
         entries.forEach((entry, idx) => {
           const row = document.createElement('div');
-          row.className = 'flex items-start gap-2.5 px-3 py-2 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs sm:text-sm';
+          row.className = 'flex items-start gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs';
           const num = document.createElement('span');
-          num.className = 'font-extrabold text-amber-300 shrink-0 w-6';
+          num.className = 'font-extrabold text-amber-300 shrink-0 w-5';
           num.textContent = `${idx + 1}.`;
           const text = document.createElement('span');
           text.className = 'text-emerald-100 break-words';
@@ -998,7 +1014,26 @@
           listEl.appendChild(row);
         });
       }
-      document.getElementById('play-history-modal').classList.remove('hidden');
+    }
+
+    function showPlayHistoryPopover() {
+      if (historyHoverHideTimer) { clearTimeout(historyHoverHideTimer); historyHoverHideTimer = null; }
+      const pop = document.getElementById('play-history-popover');
+      const btn = document.getElementById('play-history-btn');
+      if (!pop || !gameState) return;
+      renderPlayHistoryPopover();
+      pop.classList.remove('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+    }
+
+    function scheduleHidePlayHistoryPopover() {
+      if (historyHoverHideTimer) clearTimeout(historyHoverHideTimer);
+      historyHoverHideTimer = setTimeout(() => {
+        const pop = document.getElementById('play-history-popover');
+        const btn = document.getElementById('play-history-btn');
+        if (pop) pop.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }, 140);
     }
 
     function showPilePopover() {
@@ -1346,7 +1381,7 @@
       const el = document.createElement('div');
       const isRed = card.suit === '♥' || card.suit === '♦';
       el.className = `mini-card ${isRed ? 'card-suit-red' : 'card-suit-black'} ${rankKey(card.rank) === '10' ? 'ten-card' : ''}`;
-      el.innerHTML = `<span>${card.rank}</span><span class="self-end">${card.suit}</span>`;
+      el.innerHTML = `<span class="mini-card-rank">${card.rank}</span><span class="mini-card-suit self-end">${card.suit}</span>`;
       return el;
     }
 
@@ -1500,6 +1535,7 @@
           prevListEl.appendChild(row);
         });
       }
+      if (!document.getElementById('play-history-popover').classList.contains('hidden')) renderPlayHistoryPopover();
 
       const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
@@ -1820,10 +1856,21 @@
     pilePopover.addEventListener('mouseenter', showPilePopover);
     pilePopover.addEventListener('mouseleave', scheduleHidePilePopover);
 
-    document.getElementById('play-history-btn').addEventListener('click', openPlayHistoryModal);
-    document.getElementById('close-play-history-btn').addEventListener('click', () => document.getElementById('play-history-modal').classList.add('hidden'));
-    document.getElementById('play-history-modal').addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden');
+    const historyAnchor = document.getElementById('play-history-hover-anchor');
+    const historyPopover = document.getElementById('play-history-popover');
+    const historyBtn = document.getElementById('play-history-btn');
+    historyAnchor.addEventListener('mouseenter', showPlayHistoryPopover);
+    historyAnchor.addEventListener('mouseleave', scheduleHidePlayHistoryPopover);
+    historyPopover.addEventListener('mouseenter', showPlayHistoryPopover);
+    historyPopover.addEventListener('mouseleave', scheduleHidePlayHistoryPopover);
+    historyBtn.addEventListener('focus', showPlayHistoryPopover);
+    historyBtn.addEventListener('blur', scheduleHidePlayHistoryPopover);
+    historyBtn.addEventListener('click', () => {
+      if (historyPopover.classList.contains('hidden')) showPlayHistoryPopover();
+      else {
+        historyPopover.classList.add('hidden');
+        historyBtn.setAttribute('aria-expanded', 'false');
+      }
     });
 
     document.getElementById('player-name-input').addEventListener('input', (e) => {
@@ -1909,7 +1956,7 @@
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
-    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError(); pilePopover.classList.add('hidden'); document.getElementById('play-history-modal').classList.add('hidden'); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError(); pilePopover.classList.add('hidden'); historyPopover.classList.add('hidden'); historyBtn.setAttribute('aria-expanded', 'false'); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
