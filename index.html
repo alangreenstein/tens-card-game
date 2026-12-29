@@ -1100,12 +1100,15 @@
           playSound('void');
         } else if (isHigherThanPile) {
           const takenPts = pilePoints(state.pile);
+          const playedLabel = playedCards.length === 1
+            ? `1× ${playedCards[0].rank}${playedCards[0].suit}`
+            : `${playedCards.length}× ${playedRank}`;
           player.hand = sortHand([...player.hand, ...state.pile]);
           state.pile = [...playedCards];
           state.lastPlayedRank = playedRank;
           state.sameCardCount = playedCards.length;
           pickedUp = true;
-          recordPlayAction(state, `${player.name} took pile (+${takenPts} pts).`);
+          recordPlayAction(state, `${player.name} took pile with ${playedLabel} (+${takenPts} pts).`);
           playSound('pickup');
         } else {
           state.pile.push(...playedCards);
