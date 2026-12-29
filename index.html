@@ -1404,11 +1404,11 @@
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          const allowedByLock = !lockedSelection || locked;
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.top) {
           const locked = isLockedCard('stackTop', st.top.id, idx);
-          const allowedByLock = !lockedSelection || locked;
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
           slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
         } else if (st.bottom) {
           const disabled = !isMyTurn || Boolean(lockedSelection);
@@ -1484,10 +1484,24 @@
       });
     }
 
+    function collectMatchingStackCards(me, rank, excludeKey = null) {
+      const targetRank = rankKey(rank);
+      if (targetRank === '10') return [];
+      const matches = [];
+      (me.stacks || []).forEach((st, idx) => {
+        if (st?.top && rankKey(st.top.rank) === targetRank) {
+          const key = `stackTop:${st.top.id}:${idx}`;
+          if (key !== excludeKey) matches.push({ source: 'stackTop', card: st.top, stackIndex: idx });
+        }
+      });
+      return matches;
+    }
+
     function collectMatchingCards(me, rank) {
       const targetRank = rankKey(rank);
       const matches = [];
       (me.hand || []).forEach(c => { if (rankKey(c.rank) === targetRank) matches.push({ source: 'hand', card: c, stackIndex: null }); });
+      matches.push(...collectMatchingStackCards(me, rank));
       return matches;
     }
 
@@ -1521,7 +1535,9 @@
       nextState.flipHold = { playerId: me.id, stackIndex, rank: flippedCard.rank };
 
       lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
-      selectedCards = [{ source: 'stackTop', card: flippedCard, stackIndex }];
+      const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
+      const matchingStacks = collectMatchingStackCards(nextMe, flippedCard.rank, `stackTop:${flippedCard.id}:${stackIndex}`);
+      selectedCards = dedupeSelections([anchor, ...matchingStacks]);
 
       playSound('card');
       await commitGameState(nextState);
@@ -1548,8 +1564,8 @@
           showStackError('Locked 10 must be played alone.');
           return;
         }
-        if (source !== 'hand' || rankKey(card.rank) !== anchorRank) {
-          showStackError(`Only matching ${anchorRank}s from your hand can be selected or deselected with this stack card.`);
+        if ((source !== 'hand' && source !== 'stackTop') || rankKey(card.rank) !== anchorRank) {
+          showStackError(`Only matching ${anchorRank}s from your hand or stacks can be selected or deselected with this stack card.`);
           return;
         }
         if (idx !== -1) selectedCards.splice(idx, 1);
@@ -1569,7 +1585,9 @@
 
       if (source === 'stackTop') {
         lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
-        selectedCards = [{ source, card, stackIndex: normIdx }];
+        const anchor = { source, card, stackIndex: normIdx };
+        const matchingStacks = collectMatchingStackCards(me, card.rank, `${source}:${card.id}:${normIdx}`);
+        selectedCards = dedupeSelections([anchor, ...matchingStacks]);
         clearStackError();
         playSound('card'); renderAll(); return;
       }
