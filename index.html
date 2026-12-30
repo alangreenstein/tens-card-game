@@ -699,7 +699,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.09</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.10</div>
         </div>
         <button id="close-rules-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
@@ -745,6 +745,17 @@
           <span class="uppercase tracking-wider font-extrabold text-amber-300">Latest Play:</span>
           <span id="round-summary-latest-play" class="font-semibold text-white">—</span>
         </div>
+        <button id="round-summary-history-btn" type="button" aria-expanded="false" aria-controls="round-summary-history-panel"
+          class="mt-0.5 px-3 py-1 rounded-lg bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-600/60 text-xs font-bold text-amber-300 transition">
+          Show Last 10 Plays
+        </button>
+      </div>
+      <div id="round-summary-history-panel" class="hidden rounded-2xl bg-emerald-900/65 border border-emerald-700/70 p-3 text-left">
+        <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Last 10 Plays</span>
+          <span class="text-[11px] font-bold text-emerald-200">Newest first</span>
+        </div>
+        <div id="round-summary-history-list" class="space-y-1.5 max-h-44 overflow-y-auto round-complete-scroll pr-1"></div>
       </div>
       <p id="round-summary-subtitle" class="text-sm sm:text-base text-emerald-200"></p>
       <div id="round-summary-scores" class="space-y-2 text-left max-h-60 overflow-y-auto round-complete-scroll pr-1"></div>
@@ -961,6 +972,7 @@
     let flipHoldSince = null;
     let pileHoverHideTimer = null;
     let historyHoverHideTimer = null;
+    let roundSummaryHistoryOpen = false;
 
     function isPlayHistoryEntry(text) {
       if (!text) return false;
@@ -992,27 +1004,45 @@
       state.secondPreviousPlayAction = nextHistory[2] || null;
     }
 
+    function renderHistoryRows(listEl, entries, emptyText) {
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      if (!entries.length) {
+        listEl.innerHTML = `<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-xs text-emerald-200/80">${emptyText}</div>`;
+        return;
+      }
+      entries.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs';
+        const num = document.createElement('span');
+        num.className = 'font-extrabold text-amber-300 shrink-0 w-5';
+        num.textContent = `${idx + 1}.`;
+        const text = document.createElement('span');
+        text.className = 'text-emerald-100 break-words';
+        text.textContent = entry;
+        row.append(num, text);
+        listEl.appendChild(row);
+      });
+    }
+
     function renderPlayHistoryPopover() {
       const listEl = document.getElementById('play-history-popover-list');
       if (!listEl || !gameState) return;
       const entries = getPlayHistoryList(gameState).slice(1, MAX_PREVIOUS_PLAYS + 1);
-      listEl.innerHTML = '';
-      if (!entries.length) {
-        listEl.innerHTML = '<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-xs text-emerald-200/80">No previous plays yet.</div>';
-      } else {
-        entries.forEach((entry, idx) => {
-          const row = document.createElement('div');
-          row.className = 'flex items-start gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs';
-          const num = document.createElement('span');
-          num.className = 'font-extrabold text-amber-300 shrink-0 w-5';
-          num.textContent = `${idx + 1}.`;
-          const text = document.createElement('span');
-          text.className = 'text-emerald-100 break-words';
-          text.textContent = entry;
-          row.append(num, text);
-          listEl.appendChild(row);
-        });
-      }
+      renderHistoryRows(listEl, entries, 'No previous plays yet.');
+    }
+
+    function renderRoundSummaryHistory() {
+      const panel = document.getElementById('round-summary-history-panel');
+      const btn = document.getElementById('round-summary-history-btn');
+      const listEl = document.getElementById('round-summary-history-list');
+      if (!panel || !btn || !listEl) return;
+      panel.classList.toggle('hidden', !roundSummaryHistoryOpen);
+      btn.setAttribute('aria-expanded', String(roundSummaryHistoryOpen));
+      btn.textContent = roundSummaryHistoryOpen ? 'Hide Last 10 Plays' : 'Show Last 10 Plays';
+      if (!roundSummaryHistoryOpen || !gameState) return;
+      const entries = getPlayHistoryList(gameState).slice(0, MAX_PREVIOUS_PLAYS);
+      renderHistoryRows(listEl, entries, 'No plays recorded yet.');
     }
 
     function showPlayHistoryPopover() {
@@ -1109,6 +1139,7 @@
 
     function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null) {
       flipHoldSince = null;
+      roundSummaryHistoryOpen = false;
       const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks);
       let idx = 0;
@@ -1663,6 +1694,7 @@
         const subtitleEl = document.getElementById('round-summary-subtitle');
         const nextBtn = document.getElementById('next-round-btn');
         document.getElementById('round-summary-latest-play').textContent = sum.latestPlay || gameState.lastAction || '—';
+        renderRoundSummaryHistory();
         const championLabel = sum.champion;
         if (sum.gameEnded) {
           badgeEl.textContent = 'Game Over';
@@ -1881,6 +1913,11 @@
     historyPopover.addEventListener('mouseenter', showPlayHistoryPopover);
     historyPopover.addEventListener('mouseleave', scheduleHidePlayHistoryPopover);
 
+    document.getElementById('round-summary-history-btn').addEventListener('click', () => {
+      roundSummaryHistoryOpen = !roundSummaryHistoryOpen;
+      renderRoundSummaryHistory();
+    });
+
     document.getElementById('player-name-input').addEventListener('input', (e) => {
       if (e.target.value.trim()) setNameError(false);
     });
@@ -1890,7 +1927,7 @@
       if (!name) return;
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false;
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
@@ -1956,7 +1993,7 @@
       if (!gameState) return;
       clearBotTimer();
       isExecutingTurn = false;
-      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false;
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
       const starterId = isReset ? null : (gameState.roundSummary?.winnerId || null);
@@ -1964,7 +2001,7 @@
       if (mode === 'solo') armBotWatchdog();
       scheduleBotIfNeeded();
     });
-    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError(); pilePopover.classList.add('hidden'); historyPopover.classList.add('hidden'); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError(); pilePopover.classList.add('hidden'); historyPopover.classList.add('hidden'); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
     document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
