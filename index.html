@@ -699,7 +699,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.06</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.07</div>
         </div>
         <button id="close-rules-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
@@ -741,10 +741,6 @@
       <div id="round-summary-badge" class="inline-flex px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs sm:text-sm font-bold uppercase tracking-wider">Round Complete</div>
       <h3 id="round-summary-title" class="font-display text-3xl sm:text-4xl font-bold text-white">Round Over!</h3>
       <div id="round-summary-meta" class="flex flex-col items-center justify-center gap-1.5 text-xs sm:text-sm text-emerald-200">
-        <div class="flex items-center justify-center gap-2">
-          <span>Last card played:</span>
-          <span id="round-summary-last-card" class="px-2.5 py-0.5 rounded-lg bg-emerald-900 border border-amber-400/50 font-extrabold text-amber-300">—</span>
-        </div>
         <div class="text-xs sm:text-sm text-emerald-100">
           <span class="uppercase tracking-wider font-extrabold text-amber-300">Latest Play:</span>
           <span id="round-summary-latest-play" class="font-semibold text-white">—</span>
@@ -1228,11 +1224,9 @@
           state.lastPlayedRank = playedRank;
           state.sameCardCount = playedCards.length;
           pickedUp = true;
-          const currentScore = player.score || 0;
-          const cardsLeft = totalPlayerCards(player);
           recordPlayAction(
             state,
-            `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts, total ${currentScore} pts • ${cardsLeft} cards left).`
+            `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts).`
           );
           playSound('pickup');
         } else {
@@ -1260,12 +1254,11 @@
           if (pickedUp) {
             const updatedPlayer = state.players.find(p => p.id === player.id);
             const roundPts = updatedPlayer?.lastRoundPoints ?? 0;
-            const totalPts = updatedPlayer?.score ?? 0;
             const netDelta = takenPts - playedPts + roundPts;
             const netLabel = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
             recordPlayAction(
               state,
-              `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts, total ${totalPts} pts • 0 cards left).`
+              `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts).`
             );
           }
           state.roundSummary = {
@@ -1665,11 +1658,10 @@
           playSound('roundComplete');
         }
         summaryModal.classList.remove('hidden');
-        const sum = gameState.roundSummary, lc = sum.lastCardPlayed;
+        const sum = gameState.roundSummary;
         const badgeEl = document.getElementById('round-summary-badge');
         const subtitleEl = document.getElementById('round-summary-subtitle');
         const nextBtn = document.getElementById('next-round-btn');
-        document.getElementById('round-summary-last-card').textContent = lc ? `${lc.rank}${lc.suit}` : '—';
         document.getElementById('round-summary-latest-play').textContent = sum.latestPlay || gameState.lastAction || '—';
         const championLabel = sum.champion;
         if (sum.gameEnded) {
