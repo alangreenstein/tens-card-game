@@ -598,7 +598,7 @@
             <div class="relative shrink-0" id="center-pile-hover-anchor">
               <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-44 h-52 sm:w-56 sm:h-64 rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-3 cursor-pointer">
                 <div id="center-pile-cards" class="relative flex items-center justify-center flex-1"></div>
-                <div id="center-pile-badge" class="mt-2 px-3 py-1 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-xs sm:text-sm font-bold text-amber-300">0 cards • 0 pts</div>
+                <div id="center-pile-badge" class="mt-1.5 px-3.5 py-1 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-base sm:text-xl font-extrabold text-amber-300 whitespace-nowrap">0 cards • 0 pts</div>
               </div>
               <div id="pile-hover-popover" class="hidden rounded-2xl bg-emerald-950/95 border border-amber-400/70 shadow-2xl backdrop-blur-md p-3 text-left">
                 <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
@@ -698,7 +698,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.04</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.05</div>
         </div>
         <button id="close-rules-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
@@ -911,6 +911,7 @@
         if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
         else if (type === 'void') { osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25); osc.start(now); osc.stop(now + 0.26); }
         else if (type === 'pickup') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.16); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18); osc.start(now); osc.stop(now + 0.2); }
+        else if (type === 'turnEnd') { osc.type = 'sine'; osc.frequency.setValueAtTime(660, now + 0.06); osc.frequency.exponentialRampToValueAtTime(495, now + 0.17); gain.gain.setValueAtTime(0.001, now + 0.06); gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18); osc.start(now + 0.06); osc.stop(now + 0.19); }
       } catch (_) {}
     }
 
@@ -1198,6 +1199,7 @@
           : `${playedCards.length}× ${playedRank}`;
 
         let goAgain = false, voided = false, pickedUp = false;
+        let takenPts = 0;
 
         if (playedRank === '10') {
           state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
@@ -1210,13 +1212,18 @@
           recordPlayAction(state, `${player.name} played ${playedLabel} and voided the pile with ${totalRankCount}× ${playedRank}!`);
           playSound('void');
         } else if (isHigherThanPile) {
-          const takenPts = pilePoints(state.pile);
+          takenPts = pilePoints(state.pile);
           player.hand = sortHand([...player.hand, ...state.pile]);
           state.pile = [...playedCards];
           state.lastPlayedRank = playedRank;
           state.sameCardCount = playedCards.length;
           pickedUp = true;
-          recordPlayAction(state, `${player.name} took pile with ${playedLabel} (+${takenPts} pts).`);
+          const currentScore = player.score || 0;
+          const cardsLeft = totalPlayerCards(player);
+          recordPlayAction(
+            state,
+            `${player.name} took pile with ${playedLabel} (+${takenPts} pts, total ${currentScore} pts • ${cardsLeft} cards left).`
+          );
           playSound('pickup');
         } else {
           state.pile.push(...playedCards);
@@ -1242,6 +1249,15 @@
           state.status = gameEnded ? 'gameover' : 'roundover';
           state.roundSummary = { winnerId: player.id, winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, breakdown, gameEnded, champion, championIsBlankYou: false };
           activeSelectionRank = null;
+          if (pickedUp) {
+            const updatedPlayer = state.players.find(p => p.id === player.id);
+            const roundPts = updatedPlayer?.lastRoundPoints ?? 0;
+            const totalPts = updatedPlayer?.score ?? 0;
+            recordPlayAction(
+              state,
+              `${player.name} took pile with ${playedLabel} (+${takenPts} pts pile, +${roundPts} pts round, total ${totalPts} pts • 0 cards left).`
+            );
+          }
         } else if (!goAgain) {
           state.turnIndex = (state.turnIndex + 1) % state.players.length;
           activeSelectionRank = null;
@@ -1252,6 +1268,7 @@
         selectedCards = []; lockedSelection = null; clearStackError();
         botRetryKey = null; botRetryCount = 0;
         await commitGameState(state);
+        playSound('turnEnd');
         if (voided || pickedUp) showToast(state.lastAction, voided ? 'amber' : 'rose');
       } finally {
         isExecutingTurn = false;
@@ -1295,6 +1312,7 @@
             flipHoldSince = null;
             nextState.turnIndex = (botIdx + 1) % nextState.players.length;
             await commitGameState(nextState);
+            playSound('turnEnd');
             scheduleBotIfNeeded();
             return;
           }
